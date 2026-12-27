@@ -26,6 +26,11 @@ public sealed class Stress : IDisposable
                 """);
             tx.Commit();
         }
+        using(var db=ledger.Open())
+        {
+            var cycle=HistoryQuery.Cycle(db,1);
+            Assert.Equal(100000,cycle.Total);Assert.Equal(6,cycle.Rows.Count);
+        }
         ledger.Archive.Sync();
         var stats=ledger.Archive.Inspect(ledger.Archive.Latest).Stats;
         Assert.Equal(100000,stats.Rows);

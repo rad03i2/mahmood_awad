@@ -32,6 +32,9 @@ public sealed class Ledger
         Books.Execute(c,"PRAGMA journal_mode=WAL;");
         Snapshot.Check(c);
         _ = db.Metadata.Single();
+        // Additive, idempotent indexes preserve existing schema-3 files and backup compatibility.
+        Books.Execute(c,"CREATE INDEX IF NOT EXISTS IX_Transactions_Type_CreatedAt ON Transactions(Type,CreatedAt);");
+        Books.Execute(c,"CREATE INDEX IF NOT EXISTS IX_Transactions_CustomerId_CreatedAt_Id_BalanceAfter ON Transactions(CustomerId,CreatedAt,Id,BalanceAfter) WHERE BalanceAfter=0;");
     }
 
     internal void Write(Action<Books> apply, string? safety=null, long revisionFloor=0)
@@ -96,7 +99,7 @@ public sealed class Ledger
             if(last>row.CreatedAt)
             {
                 db.SaveChanges();
-                Recalculate(db,person);
+                Recalculate(db,person,row.CreatedAt,row.Id);
             }
             after=person.CurrentBalance;
         });
@@ -114,16 +117,44 @@ public sealed class Ledger
     void Change(long entryId,Action<Entry>? update) => Write(db=>{
         var row=db.Transactions.Include(x=>x.Customer).Single(x=>x.Id==entryId);
         var person=row.Customer;
-        if(update is null) db.Transactions.Remove(row); else update(row);
+        var originalDate=row.CreatedAt;var originalType=row.Type;var originalAmount=row.Amount;long id=row.Id;
+        if(update is null)db.Transactions.Remove(row);else update(row);
+        bool affectsBalance=update==null||row.CreatedAt!=originalDate||row.Type!=originalType||row.Amount!=originalAmount;
+        var start=update!=null&&row.CreatedAt<originalDate?row.CreatedAt:originalDate;
         db.SaveChanges();
-        Recalculate(db,person);
+        if(affectsBalance)Recalculate(db,person,start,id);
     },update==null?"DeleteTransaction":"UpdateTransaction");
 
-    static void Recalculate(Books db,Customer person)
+    // Only the changed chronological suffix is recomputed. SQLite streams the running
+    // integer balance through a temporary table; all validation and writes are in the
+    // existing transaction. No tracked collection proportional to the history length.
+    static void Recalculate(Books db,Customer person,DateTime start,long id)
     {
-        long balance=0;
-        foreach(var row in db.Transactions.Where(x=>x.CustomerId==person.Id).OrderBy(x=>x.CreatedAt).ThenBy(x=>x.Id))
-            row.BalanceAfter=balance=row.Apply(balance);
-        person.CurrentBalance=balance;
+        var earlier=db.Transactions.AsNoTracking().Where(x=>x.CustomerId==person.Id&&
+            (x.CreatedAt<start||x.CreatedAt==start&&x.Id<id));
+        long opening=earlier.OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id)
+            .Select(x=>(long?)x.BalanceAfter).FirstOrDefault()??0;
+        db.Database.ExecuteSqlRaw("CREATE TEMP TABLE RunningBalances(Id INTEGER PRIMARY KEY, Balance)");
+        try
+        {
+            db.Database.ExecuteSqlInterpolated($"""
+                INSERT INTO RunningBalances(Id,Balance)
+                SELECT Id, CASE WHEN Type IN (1,2) AND typeof(Amount)='integer' AND Amount>0
+                  THEN {opening} + SUM(CASE WHEN Type=1 THEN Amount ELSE -Amount END)
+                    OVER (ORDER BY CreatedAt,Id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+                  ELSE NULL END
+                FROM Transactions WHERE CustomerId={person.Id} AND (CreatedAt,Id)>=({start},{id})
+                """);
+            long invalid=db.Database.SqlQueryRaw<long>("SELECT COUNT(*) AS Value FROM RunningBalances WHERE Balance IS NULL OR typeof(Balance)<>'integer' OR Balance<0").Single();
+            if(invalid!=0)throw new InvalidOperationException("التسديد يتجاوز الدين في تاريخ الحركة أو يتعذر تمثيل المبلغ. راجع تسلسل الحركات.");
+            db.Database.ExecuteSqlRaw("""
+                UPDATE Transactions SET BalanceAfter=(SELECT Balance FROM RunningBalances WHERE Id=Transactions.Id)
+                WHERE Id IN (SELECT Id FROM RunningBalances) AND BalanceAfter<>(SELECT Balance FROM RunningBalances WHERE Id=Transactions.Id)
+                """);
+            person.CurrentBalance=db.Transactions.AsNoTracking().Where(x=>x.CustomerId==person.Id)
+                .OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id)
+                .Select(x=>(long?)x.BalanceAfter).FirstOrDefault()??0;
+        }
+        finally{db.Database.ExecuteSqlRaw("DROP TABLE RunningBalances");}
     }
 }

@@ -81,6 +81,9 @@ public sealed class Books : DbContext
             .OnDelete(DeleteBehavior.Cascade);
         model.Entity<Entry>().HasIndex(x=>new {x.CustomerId,x.CreatedAt,x.Id});
         model.Entity<Entry>().HasIndex(x=>x.CreatedAt);
+        model.Entity<Entry>().HasIndex(x=>new {x.Type,x.CreatedAt});
+        model.Entity<Entry>().HasIndex(x=>new {x.CustomerId,x.CreatedAt,x.Id,x.BalanceAfter})
+            .HasFilter("BalanceAfter = 0");
         model.Entity<BookState>().Property(x=>x.Id).ValueGeneratedNever();
     }
 }

@@ -41,70 +41,52 @@ public partial class Shell
         Card(Col(2,T(label,14,Ink,true),value,T(sub,12,Muted)),15);
     FrameworkElement Home()
     {
-        var head=Header("إدارة حسابات الزبائن",Today,Row(9,Btn("تحديث البرنامج",CheckForUpdates),Btn("تحديث البيانات",Refresh),Add()),false);
+        var head=Header("إدارة حسابات الزبائن",Today,Row(9,Btn("تحديث البرنامج",CheckForUpdates),Add()),false);
         var cards=Across("* 16 * 16 *",
             Metric("إجمالي الديون","إجمالي المطلوب من الزبائن",Amount(Secret.Total,vm.Debt,27,Red)),new Border(),
             Metric("تحصيلات اليوم","التسديدات المسجلة منذ بداية اليوم",Amount(Secret.TodayPaid,vm.Collected,27,Green)),new Border(),
             Metric("عدد الزبائن","الحسابات المسجلة في البرنامج",new Border{Height=38,Child=T(Num(vm.People.Count),27,Ink,true)}));
         var account=new Border();
         var search=Input("بحث",vm.Search);
-        var list=new StackPanel();
-        var scroll=Scroll(list);
-        void Fill(bool reset)
-        {
-            double offset=reset?0:scroll.VerticalOffset;
-            list.Children.Clear();
-            var matches=vm.Matches().ToList();
-            if(matches.Count==0)list.Children.Add(Pad(T("لا توجد نتائج",15,Muted,false,true),5,20));
-            Batch(list,matches,p=>{
-                bool active=p.Id==vm.Selected;
-                var badge=T(vm.Display(Secret.List,p.CurrentBalance),14,p.CurrentBalance>0?Red:Green,true,true);
-                var layout=Across("48 * 104",Avatar(p,39,active),
-                    Col(3,T(p.Name,15,Ink,true),string.IsNullOrEmpty(p.Phone)?null:T(p.Phone,13,Muted)),
-                    Col(1,T("الدين الحالي",12,Muted,false,true),badge));
-                var b=Btn(layout,()=>{
-                    vm.Select(p.Id);Fill(false);ShowAccount();
-                },White);
-                b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-                b.BorderThickness=new(0);
-                b.Margin=new Thickness(0,2,0,2);b.Height=72;b.Padding=new Thickness(10,7,10,7);
-                CustomerMenu(b,p);return b;
-            });
-            scroll.ScrollToVerticalOffset(offset);
-        }
+        var visibleRows=new Dictionary<long,(Border AvatarHost,Customer Person)>();
+        var list=new PagedRows<Customer>(p=>{
+            var badge=T(vm.Display(Secret.List,p.CurrentBalance),14,p.CurrentBalance>0?Red:Green,true,true);
+            var avatar=new Border{Child=Avatar(p,39,p.Id==vm.Selected)};
+            visibleRows[p.Id]=(avatar,p);
+            var layout=Across("48 * 104",avatar,
+                Col(3,T(p.Name,15,Ink,true),string.IsNullOrEmpty(p.Phone)?null:T(p.Phone,13,Muted)),
+                Col(1,T("الدين الحالي",12,Muted,false,true),badge));
+            var b=Btn(layout,()=>{
+                long old=vm.Selected;
+                if(old==p.Id)return;
+                vm.Select(p.Id);
+                if(visibleRows.TryGetValue(old,out var prev))prev.AvatarHost.Child=Avatar(prev.Person,39,false);
+                avatar.Child=Avatar(p,39,true);
+                ShowAccount();
+            },White);
+            b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            b.BorderThickness=new(0);
+            b.Margin=new Thickness(0,2,0,2);b.Height=72;b.Padding=new Thickness(10,7,10,7);
+            CustomerMenu(b,p);return b;
+        },"لا توجد نتائج",visibleRows.Clear);
+        void Fill(){list.Reset(vm.Matches().ToList());}
         void ShowAccount()
         {
             if(vm.Person is Customer person)account.Child=Account(person,false);
             else
             {
-                var empty=Col(14,Glyph("\uE8A5",44),T("ابدأ بإضافة أول زبون",21,Ink,true,true),
+                var empty=Col(14,Glyph("\\uE8A5",44),T("ابدأ بإضافة أول زبون",21,Ink,true,true),
                     T("سجّل اسمه وأي دين سابق لتظهر حركاته هنا.",15,Muted,false,true),Add());
                 empty.HorizontalAlignment=HorizontalAlignment.Center;empty.VerticalAlignment=VerticalAlignment.Center;
                 account.Child=Card(empty);
             }
         }
-        search.TextChanged+=(_,_)=>{vm.Search=search.Text;Fill(true);};
-        Fill(true);ShowAccount();
-        var directory=Card(Down("46 11 *",Across("* 42",search,Eye(Secret.List,()=>Fill(false))),new Border(),scroll),14);
+        Debounce(search,()=>{vm.Search=search.Text;Fill();});
+        Fill();ShowAccount();
+        var directory=Card(Down("46 11 *",Across("* 42",search,Eye(Secret.List,list.Repaint)),new Border(),list.View),14);
         return Down("a 17 a 18 *",head,new Border(),cards,new Border(),Across("340 17 *",directory,new Border(),account));
     }
 
-    static void Batch<TItem>(StackPanel list,IReadOnlyList<TItem> items,Func<TItem,FrameworkElement> create)
-    {
-        int index=0;
-        void More()
-        {
-            int end=Math.Min(items.Count,index+80);
-            while(index<end)list.Children.Add(create(items[index++]));
-            if(index<items.Count)
-            {
-                Button? more=null;
-                more=Btn("عرض المزيد",()=>{list.Children.Remove(more!);More();});
-                list.Children.Add(more);
-            }
-        }
-        More();
-    }
     void CustomerMenu(FrameworkElement item,Customer p)=>Menu(item,
         ("تعديل بيانات الزبون",()=>CustomerForm(p)),("كشف حساب",()=>Statement(p)),("حذف الزبون",()=>Delete(p)));
     void EntryMenu(FrameworkElement item,Entry e)=>Menu(item,
@@ -125,52 +107,63 @@ public partial class Shell
         if(detail)return Card(Col(19,top,actions));
         var heading=Across("* a",Col(2,T("سجل الحساب",17,Ink,true),T("انقر بالزر الأيمن على الحركة لتعديلها أو حذفها",12,Muted)),
             Btn("عرض السجل الكامل  ←",()=>Navigate(Screen.History,p.Id),Mint,Green,true));
-        var rows=new StackPanel();
-        LoadHistory(rows,true);
-        return Card(Down("a 16 50 17 a 10 *",top,new Border(),actions,new Border(),heading,new Border(),Scroll(rows)),19);
+        return Card(Down("a 16 50 17 a 10 *",top,new Border(),actions,new Border(),heading,new Border(),HistoryPanel(true)),19);
     }
     FrameworkElement DirectoryPage()
     {
         var search=Input("بحث...",vm.Search);
         var count=T("",15,Green,true);
-        var list=new StackPanel();var scroll=Scroll(list);
+        var list=new PagedRows<Customer>(p=>{
+            var row=LineRow(Across("* 160 185 427",
+                Across("54 *",Avatar(p),Col(3,T(p.Name,16,Ink,true),string.IsNullOrEmpty(p.Address)?null:T(p.Address,12,Muted))),
+                T(p.Phone),T(vm.Display(Secret.List,p.CurrentBalance),16,p.CurrentBalance==0?Green:Red,true),
+                Row(7,Btn("الملف المالي والسجل  ←",()=>Navigate(Screen.File,p.Id),Green,White,true),
+                Btn("كشف حساب",()=>Statement(p),Mint,Green,true),Btn("تعديل",()=>CustomerForm(p),Soft,Ink,true),
+                Btn("حذف",()=>Delete(p),Blush,Red,true))),16,13);
+            CustomerMenu(row,p);return row;
+        },"لا يوجد زبائن مطابقون");
+        var ordered=vm.People.OrderByDescending(x=>x.CurrentBalance).ToList();
         void Fill()
         {
-            list.Children.Clear();
-            var people=vm.Matches().OrderByDescending(x=>x.CurrentBalance).ToList();
+            var term=vm.Search.Trim();
+            var people=term.Length==0?ordered:vm.Matches().OrderByDescending(x=>x.CurrentBalance).ToList();
             count.Text="إجمالي الزبائن  ·  "+Num(people.Count);
-            Batch(list,people,p=>{
-                var row=LineRow(Across("* 160 185 427",
-                    Across("54 *",Avatar(p),Col(3,T(p.Name,16,Ink,true),string.IsNullOrEmpty(p.Address)?null:T(p.Address,12,Muted))),
-                    T(p.Phone),T(vm.Display(Secret.List,p.CurrentBalance),16,p.CurrentBalance==0?Green:Red,true),
-                    Row(7,Btn("الملف المالي والسجل  ←",()=>Navigate(Screen.File,p.Id),Green,White,true),
-                    Btn("كشف حساب",()=>Statement(p),Mint,Green,true),Btn("تعديل",()=>CustomerForm(p),Soft,Ink,true),
-                    Btn("حذف",()=>Delete(p),Blush,Red,true))),16,13);
-                CustomerMenu(row,p);return row;
-            });
-            if(people.Count==0)list.Children.Add(Pad(T("لا يوجد زبائن مطابقون",16,Muted,false,true),0,25));
+            list.Reset(people);
         }
-        search.TextChanged+=(_,_)=>{vm.Search=search.Text;scroll.ScrollToTop();Fill();};Fill();
+        Debounce(search,()=>{vm.Search=search.Text;Fill();});Fill();
         var columns=Pad(Across("* 160 185 427",T("اسم الزبون"),T("رقم الهاتف"),
-            Row(6,T("الدين الحالي"),Eye(Secret.List,Fill)),T("عرض السجل والإجراءات")),16,6);
+            Row(6,T("الدين الحالي"),Eye(Secret.List,list.Repaint)),T("عرض السجل والإجراءات")),16,6);
         return Down("a 15 a 16 *",Header("دليل الزبائن","الحسابات مرتبة حسب الدين الحالي من الأعلى إلى الأقل",Add()),
-            new Border(),Across("380 12 a * a",search,new Border(),Btn("تحديث",Refresh),new Border(),Card(count,10,Mint,10,false)),
-            new Border(),Card(Down("a *",columns,scroll),5));
+            new Border(),Across("380 * a",search,new Border(),Card(count,10,Mint,10,false)),
+            new Border(),Card(Down("a *",columns,list.View),5));
     }
     FrameworkElement Profile()
     {
         if(vm.Person is not Customer p)return DirectoryPage();
-        using var db=ledger.Open();
-        var query=vm.History(db);
-        FrameworkElement Total(string label,string value,string color)=>Card(Across("* a",T(label,15,Muted),T(value,17,color,true)),13);
-        var totals=Col(10,Total("إجمالي الديون المسجلة",Money(query.Where(x=>x.Type==Kind.Debt).Sum(x=>x.Amount)),Red),
-            Total("إجمالي المبالغ المسددة",Money(query.Where(x=>x.Type==Kind.Payment).Sum(x=>x.Amount)),Green),
-            Total("إجمالي عدد العمليات",Num(query.Count()),Ink));
+        var debt=T("…",17,Red,true);var paid=T("…",17,Green,true);var count=T("…",17,Ink,true);
+        FrameworkElement Total(string label,TextBlock value)=>Card(Across("* a",T(label,15,Muted),value),13);
+        var totals=Col(10,Total("إجمالي الديون المسجلة",debt),
+            Total("إجمالي المبالغ المسددة",paid),Total("إجمالي عدد العمليات",count));
+        CancellationTokenSource? totalsRequest=null;
+        async Task ReadTotals(CancellationTokenSource source)
+        {
+            try
+            {
+                var result=await ReadView(()=>{using var db=ledger.Open();return HistoryQuery.Totals(db,p.Id);},source.Token);
+                if(source.IsCancellationRequested)return;
+                debt.Text=Money(result.Debts);paid.Text=Money(result.Payments);count.Text=Num(result.Count);
+            }
+            catch(OperationCanceledException){}
+            catch(Exception ex){BackupWorker.Log(ledger.Root,"totals",ex);if(totals.IsLoaded&&!source.IsCancellationRequested)Notice("تعذّر تحميل إجماليات الحساب.",true);}
+            finally{if(ReferenceEquals(totalsRequest,source))totalsRequest=null;source.Dispose();}
+        }
+        totals.Loaded+=(_,_)=>{totalsRequest?.Cancel();totalsRequest=new CancellationTokenSource();TrackView(ReadTotals(totalsRequest));};
+        totals.Unloaded+=(_,_)=>totalsRequest?.Cancel();
         var h=Header("الملف المالي وسجل الحركات","تفاصيل ديون الزبون وتسديداته وتاريخ تعاملاته",
             Row(8,Btn("دليل الزبائن",()=>Navigate(Screen.Customers)),Btn("عرض السجل الكامل",()=>Navigate(Screen.History,p.Id)),Primary("كشف حساب واتساب",()=>Statement(p))));
-        var list=new StackPanel();LoadHistory(list,false);
+        var history=HistoryPanel(false);
         return Down("a 16 a 16 *",h,new Border(),Across("6* 16 4*",Account(p,true),new Border(),totals),new Border(),
             Card(Down("a a *",Pad(Col(3,T("السجل الزمني لكافة العمليات",17,Ink,true),
-            T("انقر بالزر الأيمن على الحركة لتعديلها أو حذفها",13,Muted)),12,8),Columns(false),Scroll(list)),8));
+            T("انقر بالزر الأيمن على الحركة لتعديلها أو حذفها",13,Muted)),12,8),Columns(false),history),8));
     }
 }

@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-dotnet test StoreDebt.Tests/StoreDebt.Tests.csproj -c Release
+dotnet test StoreDebt.Tests/StoreDebt.Tests.csproj -c Release --logger "console;verbosity=normal"
 if ($LASTEXITCODE) { throw 'Verification failed' }
 $out = Join-Path $PSScriptRoot 'Release_App'
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }

@@ -1,6 +1,6 @@
 namespace StoreDebt;
 
-public enum Screen { Home, Customers, File, History, Settings }
+public enum Screen { Home, Customers, File, History, Settings, ManageCustomers }
 public enum Secret { Total, TodayPaid, List, Person }
 public sealed class MainViewModel(Ledger ledger)
 {
@@ -11,10 +11,12 @@ public sealed class MainViewModel(Ledger ledger)
     public string Query {get;set;}="";
     public string Search {get;set;}="";
     public DateTime? Date {get;set;}
-    public Customer? Person=>People.FirstOrDefault(x=>x.Id==Selected);
+    public Customer? Person=>byId.GetValueOrDefault(Selected);
     public List<Customer> People {get;private set;}=[];
+    Dictionary<long,Customer> byId=[];
+    Dictionary<long,string> searchIndex=[];
     public long Collected {get;private set;}
-    public long Debt=>People.Sum(p=>p.CurrentBalance);
+    public long Debt {get;private set;}
 
     public void Select(long id)
     {
@@ -39,37 +41,35 @@ public sealed class MainViewModel(Ledger ledger)
     public void Toggle(Secret key){if(!revealed.Add(key))revealed.Remove(key);}
     public bool Visible(Secret key)=>revealed.Contains(key);
     public string Display(Secret key,long amount)=>Visible(key)?Money(amount):"••••••";
-    public void Refresh()
+    public DashboardData ReadDashboard()
     {
         using var db=ledger.Open();
-        People=db.Customers.AsNoTracking().AsEnumerable()
+        var people=db.Customers.AsNoTracking().AsEnumerable()
             .OrderBy(x=>x.Name,StringComparer.Create(new CultureInfo("ar-IQ"),true)).ThenBy(x=>x.Id).ToList();
         var day=DateTime.Today;
         var end=day.AddDays(1);
-        Collected=db.Transactions.Where(x=>x.Type==Kind.Payment && x.CreatedAt>=day && x.CreatedAt<end).Sum(x=>x.Amount);
+        long collected=db.Transactions.Where(x=>x.Type==Kind.Payment && x.CreatedAt>=day && x.CreatedAt<end).Sum(x=>x.Amount);
+        return new DashboardData(people,people.ToDictionary(p=>p.Id),
+            people.ToDictionary(p=>p.Id,p=>string.Join(" ",p.Name,p.Phone,p.Address)),people.Sum(p=>p.CurrentBalance),collected);
+    }
+    public void Apply(DashboardData data)
+    {
+        People=data.People;byId=data.ById;searchIndex=data.SearchIndex;Debt=data.Debt;Collected=data.Collected;
         if(Person==null)Select(People.FirstOrDefault()?.Id??0);
     }
+    public void Refresh()=>Apply(ReadDashboard());
     public IEnumerable<Customer> Matches()
     {
         var term=Digits(Search.Trim());
-        return People.Where(p=>string.Join(" ",p.Name,p.Phone,p.Address).Contains(term,StringComparison.CurrentCultureIgnoreCase));
+        return term.Length==0?People:People.Where(p=>searchIndex[p.Id].Contains(term,StringComparison.CurrentCultureIgnoreCase));
     }
-    public IQueryable<Entry> History(Books db)
-    {
-        var q=db.Transactions.Include(x=>x.Customer).AsNoTracking();
-        if(Page!=Screen.History)return q.Where(x=>x.CustomerId==Selected);
-        if(FilterId is long id)q=q.Where(x=>x.CustomerId==id);
-        else if(Digits(Query.Trim()) is { Length:>0 } s)
-            q=q.Where(x=>x.Customer.Name.Contains(s)||x.Customer.Phone.Contains(s)||
-                 (x.Details!=null && x.Details.Contains(s))||(x.Notes!=null && x.Notes.Contains(s)));
-        if(Date is DateTime d)
-        {
-            var end=d.AddDays(1);
-            q=q.Where(x=>x.CreatedAt>=d && x.CreatedAt<end);
-        }
-        return q;
-    }
-    public static List<Entry> Active(Books db,long id) => db.Transactions.AsNoTracking()
-        .Where(t=>t.CustomerId==id).OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id)
-        .AsEnumerable().TakeWhile(x=>x.BalanceAfter!=0).ToList();
+    public HistoryFilter CaptureHistory()
+        =>new(Page==Screen.History,Page==Screen.History?FilterId:Selected,
+            Page==Screen.History?Digits(Query.Trim()):"",Page==Screen.History?Date:null);
+    public IQueryable<Entry> History(Books db)=>HistoryQuery.Filter(db,CaptureHistory());
+    // Kept for callers that explicitly need the entire cycle. UI uses the bounded summary.
+    public static List<Entry> Active(Books db,long id)=>HistoryQuery.ActiveRows(db,id)
+        .OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id).ToList();
 }
+public sealed record DashboardData(List<Customer> People,Dictionary<long,Customer> ById,
+    Dictionary<long,string> SearchIndex,long Debt,long Collected);

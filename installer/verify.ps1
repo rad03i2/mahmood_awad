@@ -12,9 +12,25 @@ $data = @((Join-Path $env:LOCALAPPDATA 'StoreDebt.Desktop'),(Join-Path $env:LOCA
 foreach ($folder in @($data)+@($app)) {
     if (Test-Path -LiteralPath $folder) { throw "Expected fresh runner: $folder already exists" }
 }
+function Invoke-BoundedInstaller {
+    param([string] $File, [string[]] $Arguments, [string] $Phase)
+    $log = Join-Path $env:RUNNER_TEMP "StoreDebt-$Phase.log"
+    Write-Host "Starting $Phase"
+    $p = Start-Process -FilePath $File -ArgumentList ($Arguments+@("/LOG=`"$log`"")) -PassThru
+    if (!$p.WaitForExit(120000)) {
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 70 }
+        # Disposable CI runner only, no real user data.
+        & taskkill.exe /PID $p.Id /T /F | Out-Host
+        throw "$Phase timed out"
+    }
+    if ($p.ExitCode) {
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 70 }
+        throw "$Phase failed: $($p.ExitCode)"
+    }
+    Write-Host "$Phase completed"
+}
 function Invoke-TestSetup {
-    $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait -PassThru
-    if ($p.ExitCode) { throw "Setup failed: $($p.ExitCode)" }
+    Invoke-BoundedInstaller -File $setup -Arguments @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-') -Phase 'setup'
 }
 function Assert-Installation {
     if (!(Test-Path -LiteralPath $exe) -or !(Test-Path -LiteralPath $uninstall)) { throw 'Installed files missing' }
@@ -43,14 +59,18 @@ function Assert-Data {
 Invoke-TestSetup
 Assert-Installation
 Assert-Data
+Write-Host 'Starting installed app smoke'
 $p = Start-Process -FilePath $exe -ArgumentList '--smoke' -WorkingDirectory (Get-Location).Path -PassThru
 if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Installed app smoke timed out' }
-if ($p.ExitCode) { throw 'Installed app smoke failed' }
+if ($p.ExitCode) {
+    if (Test-Path 'smoke-failure.txt') { Get-Content 'smoke-failure.txt' }
+    throw 'Installed app smoke failed'
+}
+Write-Host 'Installed app smoke completed'
 Invoke-TestSetup
 Assert-Installation
 Assert-Data
-$p = Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
-if ($p.ExitCode) { throw 'Uninstall failed' }
+Invoke-BoundedInstaller -File $uninstall -Arguments @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Phase 'uninstall'
 if (Test-Path -LiteralPath $exe) { throw 'Uninstall left executable installed' }
 if (Get-ItemProperty -Path $run -Name StoreDebtDesktop -ErrorAction SilentlyContinue) { throw 'Startup entry was not removed' }
 if (Test-Path -LiteralPath $uninstallKey) { throw 'Uninstall registration remains' }
