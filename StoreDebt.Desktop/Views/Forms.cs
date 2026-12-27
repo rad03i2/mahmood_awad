@@ -99,7 +99,10 @@ public partial class Shell
                 return;
             }
             long left=0;
-            Save(()=>left=ledger.Post(p.Id,kind,value,d),()=>voice.Notify(p.Name,kind,value,left));
+            Save(()=>left=ledger.Post(p.Id,kind,value,d),()=>{
+                try{voice.Notify(p.Name,kind,value,left);}
+                catch(Exception e){BackupWorker.Log(ledger.Root,"voice",e);}
+            });
         }
         amount.TextChanged+=(_,_)=>Update();Update();Show();
     }

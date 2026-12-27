@@ -34,8 +34,8 @@ public sealed class Voice : IDisposable
     public void Say(string text)
     {
         if(Selected==null)return;
-        speech?.SelectVoice(Selected);
         speech?.SpeakAsyncCancelAll();
+        speech?.SelectVoice(Selected);
         speech?.SpeakAsync(text);
     }
     public void Notify(string name,Kind type,long amount,long remaining)

@@ -28,15 +28,6 @@ jobs:
         with:
           name: StoreDebt-Preview
           path: verification/
-      - name: Inspect generated sample layouts
-        shell: pwsh
-        run: |
-          foreach ($view in @('visible','Customers','debt')) {
-            $bytes = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/verification/$view.jpg"))
-            for ($i=0; $i -lt $bytes.Length; $i+=3000) {
-              Write-Host ("layout-"+$view+" "+$bytes.Substring($i,[Math]::Min(3000,$bytes.Length-$i)))
-            }
-          }
   crash-recovery:
     runs-on: windows-latest
     timeout-minutes: 10

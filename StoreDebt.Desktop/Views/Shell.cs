@@ -53,6 +53,15 @@ public partial class Shell
         };
         Closing+=(_,e)=>e.Cancel=busy;
         Touch.Enable(this);
+        DateTime loaded=DateTime.Today;
+        Activated+=(_,_)=>{
+            if(DateTime.Today==loaded || busy || overlay.IsVisible)return;
+            loaded=DateTime.Today;Refresh();
+        };
+        worker.Updated+=()=>{
+            if(worker.HasError && !Dispatcher.HasShutdownStarted)
+                Dispatcher.InvokeAsync(()=>Notice(worker.LocalStatus,true));
+        };
         vm.Refresh();Draw();
     }
     void Navigate(Screen page,long? id=null)
@@ -140,7 +149,11 @@ public partial class Shell
         block.Background=new LinearGradientBrush(Brush("#0A432F").Color,Brush("#073625").Color,85);
         return block;
     }
-    static void Launch(string path)=>Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
+    void Launch(string path)
+    {
+        try{Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}
+        catch(Exception){Notice("تعذّر فتح الرابط أو المجلد على هذا الجهاز.",true);}
+    }
     void About()
     {
         FrameworkElement Pair(string key,string value)=>Across("145 *",T(key,15,Muted),T(value,15,Ink,true));

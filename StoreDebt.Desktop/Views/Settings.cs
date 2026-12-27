@@ -19,11 +19,16 @@ public partial class Shell
         if(voice.Voices.Length==0)sound.Children.Add(P("لا توجد أصوات عربية مثبتة على Windows.",Red));
         var test=Btn("تجربة الصوت",()=>{
             if(chosen==null)return;
-            voice.Test(chosen,"تم تسجيل دين بمبلغ خمسة آلاف دينار عراقي");
+            try{voice.Test(chosen,"تم تسجيل دين بمبلغ خمسة آلاف دينار عراقي");}
+            catch(Exception){Notice("تعذّر تشغيل الصوت. تحقق من إعدادات Windows.",true);}
         });
         var save=Primary("✓  حفظ الاختيار",()=>{
             if(chosen==null)return;
-            worker.Configure(worker.Prefs with {Voice=chosen});voice.Set(chosen);Notice("تم حفظ الصوت");
+            try
+            {
+                voice.Set(chosen);worker.Configure(worker.Prefs with {Voice=chosen});Notice("تم حفظ الصوت");
+            }
+            catch(Exception){Notice("تعذّر اعتماد الصوت على الجهاز.",true);}
         });
         var speech=Card(Col(12,T("إعدادات الصوت والنطق الآلي",19,Ink,true),
             P("اختر الصوت العربي لنطق مبلغ الدين بعد تسجيله وتأكيد التسديد الكامل."),sound,

@@ -51,8 +51,6 @@ public partial class Shell
         }
         Statement(p);Capture("statement");CloseModal();
         var receipt=Render(Paper(p));
-        var sample=new JpegBitmapEncoder{QualityLevel=82};sample.Frames.Add(BitmapFrame.Create(receipt));
-        using(var file=File.Create("verification/paper.jpg"))sample.Save(file);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(receipt));using(var stream=File.Create("verification/receipt.png"))png.Save(stream);
         foreach(var screen in new[]{Screen.Customers,Screen.File,Screen.History,Screen.Settings})
         {
