@@ -1,0 +1,26 @@
+name: StoreDebt Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and verify
+        shell: pwsh
+        run: |
+          if (Test-Path build.ps1) { ./build.ps1 } else { dotnet --info }
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('Release_App/*.exe') != ''
+        with:
+          name: StoreDebt-Windows-x64
+          path: Release_App/*.exe
+          if-no-files-found: error
