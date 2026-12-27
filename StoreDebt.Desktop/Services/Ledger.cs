@@ -16,9 +16,9 @@ public sealed class Ledger
         bool fresh = !File.Exists(FilePath);
         if (fresh && File.Exists(Archive.Latest))
             throw new IOException("قاعدة البيانات غير موجودة. توجد نسخة محفوظة، لن تُستبدل بقاعدة فارغة.");
-        using var db = new Books(FilePath,fresh);
         if (fresh)
         {
+            using var db = new Books(FilePath,true);
             using var tx = db.Database.BeginTransaction();
             db.Database.ExecuteSqlRaw(db.Database.GenerateCreateScript());
             db.Metadata.Add(new());
@@ -26,12 +26,21 @@ public sealed class Ledger
             db.Database.ExecuteSqlRaw("PRAGMA user_version=3;");
             tx.Commit();
         }
-        var c = (SqliteConnection)db.Database.GetDbConnection();
+        // Existing ledgers need no EF model construction just to open and verify.
+        using var c=Books.Connect(FilePath,SqliteOpenMode.ReadWrite);
+        c.Open();
+        Books.Execute(c,"PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=1000;");
         if (Convert.ToInt32(Books.Execute(c,"PRAGMA user_version")) != Books.Schema)
             throw new InvalidDataException("إصدار قاعدة البيانات غير متوافق. لم تُحذف البيانات.");
         Books.Execute(c,"PRAGMA journal_mode=WAL;");
-        Snapshot.Check(c);
-        _ = db.Metadata.Single();
+        Snapshot.Check(c); // Preserve the full startup integrity and foreign-key checks.
+        using(var meta=c.CreateCommand())
+        {
+            meta.CommandText="SELECT Id,DataRevision,Origin,RestoredFromRevision,RestoredAtUtc,RestoreOperationId FROM Metadata";
+            using var row=meta.ExecuteReader();
+            if(!row.Read()||row.GetInt64(0)!=1||row.GetInt64(1)<0||string.IsNullOrWhiteSpace(row.GetString(2))||row.Read())
+                throw new InvalidDataException("بيانات تعريف الدفتر غير متوافقة. لم تُحذف البيانات.");
+        }
         // Additive, idempotent indexes preserve existing schema-3 files and backup compatibility.
         Books.Execute(c,"CREATE INDEX IF NOT EXISTS IX_Transactions_Type_CreatedAt ON Transactions(Type,CreatedAt);");
         Books.Execute(c,"CREATE INDEX IF NOT EXISTS IX_Transactions_CustomerId_CreatedAt_Id_BalanceAfter ON Transactions(CustomerId,CreatedAt,Id,BalanceAfter) WHERE BalanceAfter=0;");

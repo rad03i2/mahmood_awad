@@ -52,7 +52,10 @@ foreach ($folder in $data) {
 }
 $pinMarker = Join-Path $data[0] 'total-debt-pin.bin'
 Set-Content -LiteralPath $pinMarker 'synthetic PIN verifier sentinel'
+$volumeMarker = Join-Path $data[0] 'one-time-volume-1.2.4.done'
+Set-Content -LiteralPath $volumeMarker 'synthetic one-time marker'
 function Assert-Data {
+    if ((Get-Content -LiteralPath $volumeMarker -Raw).Trim() -ne 'synthetic one-time marker') { throw 'One-time volume marker was modified' }
     if ((Get-Content -LiteralPath $pinMarker -Raw).Trim() -ne 'synthetic PIN verifier sentinel') { throw 'Local PIN verifier was modified' }
     foreach ($folder in $data) {
         if ((Get-Content -LiteralPath (Join-Path $folder 'storedebt.db') -Raw).Trim() -ne 'synthetic database sentinel') { throw 'Ledger was modified' }
@@ -69,6 +72,7 @@ if ($p.ExitCode) {
     if (Test-Path 'smoke-failure.txt') { Get-Content 'smoke-failure.txt' }
     throw 'Installed app smoke failed'
 }
+Write-Host "Installed startup timing: $(Get-Content verification/startup-timing.txt -Raw)"
 Write-Host 'Installed app smoke completed'
 Invoke-TestSetup
 Assert-Installation

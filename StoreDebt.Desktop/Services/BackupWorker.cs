@@ -28,10 +28,10 @@ public sealed class BackupWorker : IDisposable
     readonly CancellationTokenSource shutdown=new();
     bool pending,scheduled;
     volatile bool stopped;
-    public BackupWorker(Ledger ledger,string? externalRoot)
+    public BackupWorker(Ledger ledger,string? externalRoot,Preferences? preferences=null)
     {
         book=ledger;this.externalRoot=externalRoot;
-        Prefs=Preferences.Load(book.Root);
+        Prefs=preferences??Preferences.Load(book.Root);
         retry=new(_=>Queue(),null,TimeSpan.FromMinutes(5),TimeSpan.FromMinutes(5));
         book.Committed+=Queue;
     }
