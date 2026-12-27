@@ -17,7 +17,7 @@ jobs:
       - name: Build and verify
         shell: pwsh
         run: |
-          if (Test-Path build.ps1) { ./build.ps1 } else { dotnet --info }
+          ./build.ps1
       - uses: actions/upload-artifact@v6
         if: success() && hashFiles('Release_App/*.exe') != ''
         with:
@@ -28,3 +28,12 @@ jobs:
         with:
           name: StoreDebt-Preview
           path: verification/
+      - name: Inspect generated sample layouts
+        shell: pwsh
+        run: |
+          foreach ($view in @('visible','statement','Customers','History','File','debt')) {
+            $bytes = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/verification/$view.jpg"))
+            for ($i=0; $i -lt $bytes.Length; $i+=3000) {
+              Write-Host ("layout-"+$view+" "+$bytes.Substring($i,[Math]::Min(3000,$bytes.Length-$i)))
+            }
+          }

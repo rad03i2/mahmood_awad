@@ -69,6 +69,7 @@ public partial class Shell
         }
         var full=Primary("✓  تسديد كامل المبلغ",()=>amount.Text=Num(p.CurrentBalance));
         full.HorizontalAlignment=HorizontalAlignment.Right;full.MinHeight=36;
+        ScrollViewer scroll=null!;
         var submit=Btn(edit!=null?"حفظ التعديلات":pay?"تأكيد تسجيل التسديد":"تأكيد تسجيل الدين",Submit,
             pay || edit!=null?Green:Red,White);
         var form=Col(14,Col(3,T(edit!=null?"تعديل الحركة":pay?"تسجيل تسديد جديد":"تسجيل دين جديد",22,Ink,true,true),
@@ -84,7 +85,7 @@ public partial class Shell
             preview.Text=!valid||n==0?"أدخل مبلغًا صحيحًا أكبر من صفر.":over?
                 $"المبلغ {Money(n)} يتجاوز الدين الحالي {Money(p.CurrentBalance)}":Money(n)+"  ·  "+Words(n);
         }
-        var scroll=Scroll(form); void Show()=>Modal(scroll,580,amount);
+        scroll=Scroll(form); void Show()=>Modal(scroll,580,amount);
         void Submit()
         {
             if(!Parse(amount.Text,out long value)||value<=0)return;

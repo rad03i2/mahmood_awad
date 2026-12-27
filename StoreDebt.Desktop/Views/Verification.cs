@@ -21,7 +21,7 @@ public partial class Shell
         Transaction(p,Kind.Payment);Capture("payment");CloseModal();
         Statement(p);Capture("statement");CloseModal();
         var receipt=Render(Paper(p));
-        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(receipt));png.Save(File.Create("verification/receipt.png"));
+        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(receipt));using(var stream=File.Create("verification/receipt.png"))png.Save(stream);
         foreach(var screen in new[]{Screen.Customers,Screen.File,Screen.History,Screen.Settings})
         {
             Navigate(screen,p.Id);Capture(screen.ToString());

@@ -28,7 +28,7 @@ public partial class Shell
             Card(Col(4,T("الدين الحالي",16,Red,true,true),T(Money(p.CurrentBalance),34,Red,true,true),
                 P("فقط "+Words(p.CurrentBalance)+" لا غير",Red,15,true)),15,Blush,13,false),
             T(label,16,Ink,true),table,T("شكرًا لحسن تعاملكم",14,Green,true,true)),18,White,12,false);
-        sheet.Width=618;sheet.FlowDirection=FlowDirection.RightToLeft;sheet.FontFamily=FontFamily;sheet.FontSize=15;
+        sheet.Width=618;sheet.FlowDirection=FlowDirection.RightToLeft;TextBlock.SetFontFamily(sheet,FontFamily);TextBlock.SetFontSize(sheet,15);
         NumberSubstitution.SetSubstitution(sheet,NumberSubstitutionMethod.European);
         return sheet;
     }
