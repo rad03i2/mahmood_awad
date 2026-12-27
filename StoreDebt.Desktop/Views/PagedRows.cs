@@ -147,7 +147,7 @@ public partial class Shell
     }
     static void Debounce(TextBox box,Action changed)
     {
-        var timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(220)};
+        var timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(90)};
         timer.Tick+=(_,_)=>{timer.Stop();changed();};
         box.TextChanged+=(_,_)=>{timer.Stop();timer.Start();};
         box.Unloaded+=(_,_)=>timer.Stop();

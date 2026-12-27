@@ -88,6 +88,14 @@ public partial class Shell
                 WITH RECURSIVE nums(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM nums WHERE i<253)
                 INSERT INTO Customers(Name,Phone,CreatedAt,CurrentBalance)
                 SELECT 'تجربة إضافية '||i,'07000000000','2026-01-01 00:00:00',0 FROM nums;
+                UPDATE Customers SET Name='حسين تجريبي' WHERE Name='تجربة إضافية 1';
+                UPDATE Customers SET Name='حسن تجريبي' WHERE Name='تجربة إضافية 2';
+                UPDATE Customers SET Name='محمد حازم' WHERE Name='تجربة إضافية 3';
+                UPDATE Customers SET Name='محمد علي حيدر' WHERE Name='تجربة إضافية 4';
+                INSERT INTO Transactions(CustomerId,Type,Amount,BalanceAfter,CreatedAt)
+                SELECT Id,1,100,100,'2098-01-01 00:00:00' FROM Customers
+                WHERE Name IN ('حسين تجريبي','حسن تجريبي','محمد حازم','محمد علي حيدر');
+                UPDATE Customers SET CurrentBalance=100 WHERE Name IN ('حسين تجريبي','حسن تجريبي','محمد حازم','محمد علي حيدر');
                 """);
             db.Database.ExecuteSqlInterpolated($"""
                 WITH RECURSIVE nums(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM nums WHERE i<1000)
@@ -156,6 +164,34 @@ public partial class Shell
             UiSounds.Duration(SoundEffect.Open)!=UiSounds.Duration(SoundEffect.Touch))
             throw new InvalidOperationException("Opening screens must use the tap sound");
         Console.WriteLine("Load-more smoke passed: hidden scrollbars, all lists, preserved rows, no duplicates, virtualization and search reset.");
+        // All search boxes must use the same strict name-position priority.
+        foreach(var screen in new[]{Screen.Home,Screen.Customers,Screen.ManageCustomers})
+        {
+            Navigate(screen,p.Id);root.UpdateLayout();await WaitForViewReads();root.UpdateLayout();
+            var list=Elements(root).OfType<MoreRows<Customer>>().Single();
+            var box=Elements(root).OfType<TextBox>().Single();
+            await CheckNames(box,list,"ح",["حسين تجريبي","حسن تجريبي"]);
+            await CheckNames(box,list,"حا",["محمد حازم"]);
+            await CheckNames(box,list,"حي",["محمد علي حيدر"]);
+            await CheckNames(box,list,"سين",[]);
+        }
+        Navigate(Screen.History);root.UpdateLayout();await WaitForViewReads();root.UpdateLayout();
+        var movements=Elements(root).OfType<MoreRows<Entry>>().Single();
+        var historyBox=Elements(root).OfType<TextBox>().First(t=>t.Tag as string=="بحث في الحركات أو اسم الزبون");
+        foreach(var (term,names) in new (string,string[])[]{
+            ("ح",["حسين تجريبي","حسن تجريبي"]),("حا",["محمد حازم"]),("حي",["محمد علي حيدر"]),("سين",[])})
+        {
+            historyBox.Text=term;await WaitForViewReads();root.UpdateLayout();
+            if(!movements.Items.OfType<Entry>().Select(e=>e.Customer.Name).Order().SequenceEqual(names.Order()))
+                throw new InvalidOperationException("Smart search failed in global history: "+term);
+        }
+        Console.WriteLine("Smart search smoke passed in Home, Directory, Manage Customers and History.");
+        async Task CheckNames(TextBox box,MoreRows<Customer> list,string term,string[] names)
+        {
+            box.Text=term;await Task.Delay(220);root.UpdateLayout();
+            if(list.HasMore||!list.Items.OfType<Customer>().Select(x=>x.Name).Order().SequenceEqual(names.Order()))
+                throw new InvalidOperationException("Smart search failed in "+vm.Page+": "+term);
+        }
         async Task CheckMore<TItem>(MoreRows<TItem> list,int first,int second,Func<TItem,long> id) where TItem:class
         {
             root.UpdateLayout();

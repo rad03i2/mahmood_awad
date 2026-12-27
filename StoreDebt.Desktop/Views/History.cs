@@ -71,10 +71,10 @@ public partial class Shell
         list.Loaded+=(_,_)=>Start(true);
         list.Unloaded+=(_,_)=>request?.Cancel();
         if(search!=null)
-            search.TextChanged+=(_,_)=>{vm.ChangeQuery(search.Text);Start(true,250);};
+            search.TextChanged+=(_,_)=>{vm.ChangeQuery(search.Text);Start(true,100);};
         if(date!=null)
-            date.SelectedDateChanged+=(_,_)=>{vm.Date=date.SelectedDate?.Date;Start(true,120);};
-        if(clear!=null)clear.Click+=(_,_)=>Start(true,120);
+            date.SelectedDateChanged+=(_,_)=>{vm.Date=date.SelectedDate?.Date;Start(true,90);};
+        if(clear!=null)clear.Click+=(_,_)=>Start(true,90);
         return list;
     }
     FrameworkElement HistoryRow(Entry e,bool mini,bool all)
