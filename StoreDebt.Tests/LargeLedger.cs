@@ -35,7 +35,10 @@ public sealed class LargeLedger(ITestOutputHelper output):IDisposable
         }
         output.WriteLine($"Synthetic 263 customers / 1,052,000 transactions seeded in {watch.Elapsed.TotalSeconds:F2}s.");
         watch.Restart();
-        var vm=new MainViewModel(book);vm.Refresh();Assert.Equal(263,vm.People.Count);Assert.Equal(0,vm.Debt);
+        var reopened=new Ledger(book.Root);
+        var vm=new MainViewModel(reopened);vm.Refresh();Assert.Equal(263,vm.People.Count);Assert.Equal(0,vm.Debt);
+        output.WriteLine($"Startup: full integrity check and dashboard for 1,052,000 movements in {watch.Elapsed.TotalMilliseconds:F1}ms.");
+        watch.Restart();
         var filter=new HistoryFilter(true,null,"",null);
         using(var db=book.Open())
         {

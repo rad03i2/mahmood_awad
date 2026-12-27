@@ -21,22 +21,22 @@ public static class UiSounds
     };
     public static Stream OpenAsset(SoundEffect effect)=>typeof(UiSounds).Assembly.GetManifestResourceStream("StoreDebt.Sound."+AssetName(effect))
         ??throw new InvalidDataException("Missing embedded sound: "+AssetName(effect));
+    // Small embedded WAVs are loaded on first use, not before the window opens.
+    static void LoadOne(SoundEffect effect)
+    {
+        if(players.ContainsKey(effect))return;
+        Stream? stream=null;SoundPlayer? player=null;
+        try
+        {
+            stream=OpenAsset(effect);player=new SoundPlayer(stream);player.Load();
+            players.Add(effect,(player,stream,Duration(effect)));
+        }
+        catch{player?.Dispose();stream?.Dispose();}
+    }
     public static void Initialize()
     {
-        lock(gate)
-        {
-            foreach(var effect in Enum.GetValues<SoundEffect>())
-            {
-                if(effect==SoundEffect.Open||players.ContainsKey(effect))continue;
-                Stream? stream=null;SoundPlayer? player=null;
-                try
-                {
-                    stream=OpenAsset(effect);player=new SoundPlayer(stream);player.Load();
-                    players.Add(effect,(player,stream,Duration(effect)));
-                }
-                catch{player?.Dispose();stream?.Dispose();}
-            }
-        }
+        lock(gate)foreach(var effect in Enum.GetValues<SoundEffect>())
+            if(effect!=SoundEffect.Open)LoadOne(effect);
     }
     public static void Play(SoundEffect effect)
     {
@@ -44,6 +44,7 @@ public static class UiSounds
         {
             // Opening a screen is the same tap, not a second popup sound.
             if(effect==SoundEffect.Open)effect=SoundEffect.Touch;
+            LoadOne(effect);
             if(!players.TryGetValue(effect,out var sound))return;
             long now=Environment.TickCount64;
             bool navigation=effect==SoundEffect.Touch;

@@ -66,12 +66,25 @@ public sealed class MainViewModel(Ledger ledger)
     public string Display(Secret key,long amount)=>Visible(key)?Money(amount):"••••••";
     public DashboardData ReadDashboard()
     {
-        using var db=ledger.Open();
-        var people=db.Customers.AsNoTracking().AsEnumerable()
-            .OrderBy(x=>x.Name,StringComparer.Create(new CultureInfo("ar-IQ"),true)).ThenBy(x=>x.Id).ToList();
+        // A compact read-only SQLite snapshot avoids EF model/JIT costs at login.
+        // Both queries are in one transaction, with the exact same signed 64-bit amounts.
+        using var db=Books.Connect(ledger.FilePath,SqliteOpenMode.ReadOnly);
+        db.Open();
+        using var snapshot=db.BeginTransaction(deferred:true);
+        using var cmd=db.CreateCommand();cmd.Transaction=snapshot;
+        cmd.CommandText="SELECT Id,Name,Phone,Address,Notes,CreatedAt,CurrentBalance FROM Customers";
+        var loaded=new List<Customer>();
+        using(var row=cmd.ExecuteReader())
+            while(row.Read())
+                loaded.Add(new Customer{Id=row.GetInt64(0),Name=row.GetString(1),Phone=row.GetString(2),
+                    Address=row.IsDBNull(3)?null:row.GetString(3),Notes=row.IsDBNull(4)?null:row.GetString(4),
+                    CreatedAt=row.GetDateTime(5),CurrentBalance=row.GetInt64(6)});
+        var people=loaded.OrderBy(x=>x.Name,StringComparer.Create(new CultureInfo("ar-IQ"),true)).ThenBy(x=>x.Id).ToList();
         var day=DateTime.Today;
-        var end=day.AddDays(1);
-        long collected=db.Transactions.Where(x=>x.Type==Kind.Payment && x.CreatedAt>=day && x.CreatedAt<end).Sum(x=>x.Amount);
+        cmd.CommandText="SELECT COALESCE(SUM(Amount),0) FROM Transactions WHERE Type=2 AND CreatedAt>=$day AND CreatedAt<$end";
+        cmd.Parameters.AddWithValue("$day",day);cmd.Parameters.AddWithValue("$end",day.AddDays(1));
+        long collected=Convert.ToInt64(cmd.ExecuteScalar());
+        snapshot.Commit();
         return new DashboardData(people,people.ToDictionary(p=>p.Id),
             new CustomerSearchIndex(people),people.Sum(p=>p.CurrentBalance),collected);
     }
