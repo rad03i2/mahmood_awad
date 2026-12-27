@@ -20,7 +20,7 @@ public partial class Shell
         return Across("* 38",fit,Eye(key,()=>number.Text=vm.Display(key,value)));
     }
     FrameworkElement Metric(string label,string sub,string icon,string color,FrameworkElement value)=>
-        Card(Across("* 44",Col(2,T(label,14,Muted),value,T(sub,12,Muted)),
+        Card(Across("* 44",Col(2,T(label,14,Ink,true),value,T(sub,12,Muted)),
             new Border{Child=Glyph(icon,19,color),CornerRadius=new(13),Background=Brush(color==Red?Blush:Mint),
                 Height=41,Width=41,VerticalAlignment=VerticalAlignment.Top}),15);
     FrameworkElement Home()
@@ -43,15 +43,15 @@ public partial class Shell
             Batch(list,matches,p=>{
                 bool active=p.Id==vm.Selected;
                 var badge=T(vm.Display(Secret.List,p.CurrentBalance),14,p.CurrentBalance>0?Red:Green,true,true);
-                var layout=Across("48 * 104",Avatar(p,39),
+                var layout=Across("48 * 104",Avatar(p,39,active),
                     Col(3,T(p.Name,15,Ink,true),string.IsNullOrEmpty(p.Phone)?null:T(p.Phone,13,Muted)),
-                    Col(1,T("الدين الحالي",11.5,Muted,false,true),badge));
+                    Col(1,T("الدين الحالي",12,Muted,false,true),badge));
                 var b=Btn(layout,()=>{
                     vm.Select(p.Id);Fill(false);ShowAccount();
-                },active?Mint:White);
+                },White);
                 b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-                b.BorderBrush=Brush(active?Green:Clear);b.BorderThickness=new(1);
-                b.Margin=new Thickness(0,2,0,2);b.Height=72;b.Padding=new Thickness(9,6,9,6);
+                b.BorderThickness=new(0);
+                b.Margin=new Thickness(0,2,0,2);b.Height=72;b.Padding=new Thickness(10,7,10,7);
                 CustomerMenu(b,p);return b;
             });
             scroll.ScrollToVerticalOffset(offset);

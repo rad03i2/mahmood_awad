@@ -3,8 +3,8 @@ namespace StoreDebt;
 
 public partial class Shell : Window
 {
-    const string Ink="#19293A", Muted="#62726F", Green="#10583F", Mint="#EBF7F1", White="#FFFFFF",
-        Red="#BA3536", Blush="#FFF1F0", Line="#E0EAE5", Clear="Transparent", Soft="#F5F9F7";
+    const string Ink="#0B182B", Muted="#394D54", Green="#006C43", Mint="#D5F7E8", White="#FFFFFF",
+        Red="#CE142B", Blush="#FFE3E6", Line="#CFDED9", Clear="Transparent", Soft="#ECF4F1";
     static SolidColorBrush Brush(string hex)
     {
         var b=(SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
@@ -68,10 +68,21 @@ public partial class Shell : Window
     static Border Pad(FrameworkElement item,double x,double y)=>new(){Child=item,Padding=new Thickness(x,y,x,y)};
     static Border Card(FrameworkElement item,double pad=18,string bg=White,double radius=15,bool shadow=true)
     {
-        var b=new Border{Child=item,Background=Brush(bg),CornerRadius=new(radius),
-            Padding=new Thickness(pad),BorderThickness=new(1),BorderBrush=Brush(bg==White?Line:bg)};
-        if(shadow)b.Effect=new DropShadowEffect{Color=Color.FromRgb(23,72,54),ShadowDepth=3,BlurRadius=14,Opacity=.055};
-        return b;
+        var surface=new Border{Background=Brush(bg),CornerRadius=new(radius),
+            BorderBrush=Brush(bg==White?Line:bg),BorderThickness=new(1)};
+        if(!shadow)
+        {
+            surface.Padding=new Thickness(pad);
+            surface.Child=item;
+            return surface;
+        }
+        // Rasterize only the background so the type stays sharp at fractional DPI.
+        surface.IsHitTestVisible=false;
+        surface.Effect=new DropShadowEffect{Color=Color.FromRgb(0,53,35),ShadowDepth=2,BlurRadius=12,Opacity=.08};
+        var layers=new Grid();
+        layers.Children.Add(surface);
+        layers.Children.Add(Pad(item,pad+1,pad+1));
+        return new Border{Child=layers};
     }
     static Border LineRow(FrameworkElement item,double x=12,double y=10)=>new(){
         Child=item,Background=Brush(White),Padding=new Thickness(x,y,x,y),BorderThickness=new(0,0,0,1),BorderBrush=Brush(Line)};
@@ -96,9 +107,9 @@ public partial class Shell : Window
         };
         return box;
     }
-    static FrameworkElement Avatar(Customer p,double d=42)
+    static FrameworkElement Avatar(Customer p,double d=42,bool selected=false)
     {
-        var a=Card(T(StringInfo.GetNextTextElement(p.Name),18,Green,true,true),0,"#E6F3ED",d/2,false);
+        var a=Card(T(StringInfo.GetNextTextElement(p.Name),18,selected?White:Green,true,true),0,selected?Green:Mint,d/2,false);
         a.Width=a.Height=d;a.VerticalAlignment=VerticalAlignment.Center;return a;
     }
     static void Menu(FrameworkElement host,params (string name,Action action)[] options)

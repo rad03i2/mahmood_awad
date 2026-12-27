@@ -1,6 +1,6 @@
 ProductName=دفتر ديون المحل
 InternalProductName=StoreDebt Desktop
-Version=1.0.0
+Version=1.0.1
 Publisher=Radwan Abd alhady Ahmed
 MainExe=دفتر_ديون_المحل.exe
 InstallFolder=C:\Program Files\StoreDebt Desktop

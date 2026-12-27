@@ -34,7 +34,14 @@ public partial class Shell
         Draw();Capture("visible");
         CustomerForm();Capture("create");CloseModal();
         Transaction(p,Kind.Debt);Capture("debt");
+        var quick=ButtonByName("1,000");
+        quick.Focus();
         Click("1,000");Click("1,000");root.UpdateLayout();
+        var surface=(Border)quick.Template.FindName("bg",quick);
+        var tint=(Border)quick.Template.FindName("tint",quick);
+        if(surface.BorderThickness!=new Thickness(0) || tint.Background!=null || quick.FocusVisualStyle==null)
+            throw new InvalidOperationException("Focus must not restyle the button after release.");
+        Capture("after-click");
         if(!Elements(overlay).OfType<TextBox>().Any(t=>t.Text=="2,000"))
             throw new InvalidOperationException("Quick buttons should add");
         CloseModal();
@@ -75,7 +82,7 @@ public partial class Shell
         void Capture(string name)
         {
             root.UpdateLayout();
-            var jpeg=new JpegBitmapEncoder{QualityLevel=86};jpeg.Frames.Add(BitmapFrame.Create(Render((Border)((Border)Content).Child,1.35)));
+            var jpeg=new JpegBitmapEncoder{QualityLevel=96};jpeg.Frames.Add(BitmapFrame.Create(Render((Border)((Border)Content).Child,1.35)));
             using var file=File.Create("verification/"+name+".jpg");jpeg.Save(file);
         }
     }

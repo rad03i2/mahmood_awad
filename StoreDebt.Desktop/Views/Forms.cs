@@ -57,7 +57,7 @@ public partial class Shell
             FlowDirection=FlowDirection.LeftToRight,FontSize=16,VerticalContentAlignment=VerticalAlignment.Center};
         var type=new ComboBox{ItemsSource=new[]{"دين جديد","تسديد"},SelectedIndex=pay?1:0,FontSize=16,Height=43,VerticalContentAlignment=VerticalAlignment.Center};
         var preview=P("",Green,15,true);
-        var box=Card(preview,10,"#FEF8EE",10,false);
+        var box=Card(preview,10,"#FFF2D8",10,false);
         var grid=new UniformGrid{Columns=pay?5:4};
         foreach(int delta in pay?new[]{1000,5000,10000,25000,50000}:new[]{250,500,750,1000,2000,3000,4000,5000})
         {
@@ -81,7 +81,7 @@ public partial class Shell
             bool over=edit==null && pay && n>p.CurrentBalance;
             submit.IsEnabled=valid && n>0 && !over;
             box.Visibility=amount.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
-            preview.Foreground=Brush(!valid||over||n==0?Red:"#785324");
+            preview.Foreground=Brush(!valid||over||n==0?Red:"#713B00");
             preview.Text=!valid||n==0?"أدخل مبلغًا صحيحًا أكبر من صفر.":over?
                 $"المبلغ {Money(n)} يتجاوز الدين الحالي {Money(p.CurrentBalance)}":Money(n)+"  ·  "+Words(n);
         }

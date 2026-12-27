@@ -1,9 +1,21 @@
 <Application x:Class="StoreDebt.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <Application.Resources>
+  <!-- WPF displays a focus adorner for keyboard navigation only.
+       It overlays the button without changing the layout of its content. -->
+  <Style x:Key="KeyboardFocus" TargetType="Control">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Control">
+      <Border Margin="-3" CornerRadius="13" BorderBrush="#00875C" BorderThickness="2" IsHitTestVisible="False"/>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style TargetType="Button">
+   <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
    <Setter Property="FontSize" Value="15"/>
-   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontWeight" Value="Bold"/>
    <Setter Property="Padding" Value="16,7"/>
    <Setter Property="MinHeight" Value="44"/>
    <Setter Property="Cursor" Value="Hand"/>
@@ -20,10 +32,8 @@
        </Grid>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tint" Property="Background" Value="#1305845B"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="tint" Property="Background" Value="#2204211A"/></Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="bg" Property="BorderBrush" Value="#16A27C"/><Setter TargetName="bg" Property="BorderThickness" Value="2"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bg" Property="Opacity" Value="0.46"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="tint" Property="Background" Value="#32001912"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bg" Property="Opacity" Value="0.62"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -31,7 +41,7 @@
   </Style>
   <Style TargetType="TextBox">
    <Setter Property="MinHeight" Value="45"/>
-   <Setter Property="Foreground" Value="#162A35"/>
+   <Setter Property="Foreground" Value="#0B182B"/>
    <Setter Property="FontSize" Value="16"/>
    <Setter Property="Background" Value="White"/>
    <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -39,16 +49,16 @@
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="TextBox">
-      <Border x:Name="field" Background="{TemplateBinding Background}" CornerRadius="10" BorderThickness="1" BorderBrush="#D6E1DE">
+      <Border x:Name="field" Background="{TemplateBinding Background}" CornerRadius="10" BorderThickness="1" BorderBrush="#B8CDC6">
        <Grid>
-        <TextBlock x:Name="hint" Text="{TemplateBinding Tag}" Foreground="#758481" Margin="15,0"
+        <TextBlock x:Name="hint" Text="{TemplateBinding Tag}" Foreground="#50615F" Margin="15,0"
            IsHitTestVisible="False" VerticalAlignment="Center" TextAlignment="{TemplateBinding TextAlignment}" Visibility="Collapsed"/>
         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden"/>
        </Grid>
       </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="Text" Value=""><Setter TargetName="hint" Property="Visibility" Value="Visible"/></Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="field" Property="BorderBrush" Value="#13966D"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="field" Property="BorderBrush" Value="#008259"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>

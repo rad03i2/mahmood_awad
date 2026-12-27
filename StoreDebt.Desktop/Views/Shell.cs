@@ -30,7 +30,7 @@ public partial class Shell
         UseLayoutRounding=true;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
-        Background=Brush("#F7FAF9");
+        Background=Brush("#F4F9F7");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Width=1366;Height=768;MinWidth=850;MinHeight=520;
         if(!preview)WindowState=WindowState.Maximized;
@@ -80,7 +80,7 @@ public partial class Shell
     void Notice(string text,bool error=false)
     {
         var current=++toastNo;
-        toast.Background=Brush(error?"#942D32":Green);
+        toast.Background=Brush(error?"#B20D21":Green);
         toast.Child=P(text,White,15,true);toast.MaxWidth=760;
         toast.Visibility=Visibility.Visible;
         _=Hide();
@@ -128,25 +128,25 @@ public partial class Shell
         FrameworkElement Link(Screen page,string glyph,string name)
         {
             bool active=page==vm.Page || page==Screen.Customers && vm.Page==Screen.File;
-            var b=Btn(Row(16,Glyph(glyph,19,active?White:"#B7DECE"),T(name,17,White,active)),
-                ()=>Navigate(page),active?"#22674F":Clear,White);
+            var b=Btn(Row(16,Glyph(glyph,19,active?"#63FDC2":"#D8F8EA"),T(name,17,White,active)),
+                ()=>Navigate(page),Clear,White);
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
             b.Height=54;b.Padding=new Thickness(17,5,17,5);return b;
         }
         var brand=Btn(Row(10,Pic("shop",49),Col(2,T("دفتر ديون المحل",19,White,true),
-            T("إدارة الديون وحسابات الزبائن",11.8,"#C7E8DB"))),About,Clear,White);
+            T("إدارة الديون وحسابات الزبائن",11.8,"#E3FFF4"))),About,Clear,White);
         brand.Padding=new Thickness(0);brand.Height=78;brand.ToolTip="حول البرنامج";
-        var add=Btn(Row(13,Glyph("\uE710",17,White),T("زبون جديد",16,White,true)),()=>CustomerForm(),"#1B624B",White);
-        var website=Btn("rdwan.dev",()=>Launch("https://rdwan.dev"),Clear,"#C8EADC",true);
+        var add=Btn(Row(13,Glyph("\uE710",17,White),T("زبون جديد",16,White,true)),()=>CustomerForm(),"#00764E",White);
+        var website=Btn("rdwan.dev",()=>Launch("https://rdwan.dev"),Clear,"#93FFCF",true);
         website.MinHeight=24;website.Padding=new Thickness(4);website.FontSize=12;
         var info=Card(Col(3,T("الإصدار "+Fmt.Version,12,White,true,true),
-            T("إدارة ديون وحسابات الزبائن",12,"#B4D6C8",false,true),
-            T("رضوان عبدالهادي",12,White,false,true),website),11,"#103E31",14,false);
-        var block=Pad(Down("a 34 a * a",Col(14,brand,new Border{Height=1,Background=Brush("#2A5C4C")}),new Border(),
+            T("إدارة ديون وحسابات الزبائن",12,"#DCF7EB",false,true),
+            T("رضوان عبدالهادي",12,White,false,true),website),11,"#003325",14,false);
+        var block=Pad(Down("a 34 a * a",Col(14,brand,new Border{Height=1,Background=Brush("#217154")}),new Border(),
             Col(6,Link(Screen.Home,"\uE80F","الرئيسية"),Link(Screen.Customers,"\uE716","الزبائن"),
             Link(Screen.History,"\uE81C","سجل الحركات"),Link(Screen.Settings,"\uE713","الإعدادات"),
             new Border{Height=12},add),new Border(),info),17,17);
-        block.Background=new LinearGradientBrush(Brush("#0A432F").Color,Brush("#073625").Color,85);
+        block.Background=new LinearGradientBrush(Brush("#005538").Color,Brush("#003120").Color,85);
         return block;
     }
     void Launch(string path)
