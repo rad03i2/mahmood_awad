@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="StoreDebt.Desktop/StoreDebt.Desktop.csproj" />
+  <Project Path="StoreDebt.Tests/StoreDebt.Tests.csproj" />
+</Solution>
