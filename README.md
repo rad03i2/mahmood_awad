@@ -4,6 +4,8 @@
 
 ![الرئيسية بعد إظهار المبالغ في نسخة التجربة](docs/dashboard.jpg)
 
+[معاينة أزرار المبالغ بعد النقر مرتين على 1,000](docs/after-click.jpg)
+
 ## التشغيل لأول مرة
 
 1. افتح [بناء ويندوز](https://github.com/rad03i2/mahmood_awad/actions/workflows/windows.yml) بعد تسجيل الدخول إلى GitHub واختر آخر تشغيل ناجح على main.
