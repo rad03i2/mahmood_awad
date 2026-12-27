@@ -19,8 +19,12 @@ jobs:
         run: |
           if (Test-Path build.ps1) { ./build.ps1 } else { dotnet --info }
       - uses: actions/upload-artifact@v6
-        if: hashFiles('Release_App/*.exe') != ''
+        if: success() && hashFiles('Release_App/*.exe') != ''
         with:
           name: StoreDebt-Windows-x64
           path: Release_App/*.exe
           if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: StoreDebt-Preview
+          path: verification/

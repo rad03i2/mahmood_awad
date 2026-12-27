@@ -10,3 +10,6 @@ TestResults/
 *.sdbak
 *.log
 *.zip
+
+verification/
+smoke-failure.txt
