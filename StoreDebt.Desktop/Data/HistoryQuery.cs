@@ -1,6 +1,7 @@
 namespace StoreDebt;
 
-public sealed record HistoryFilter(bool All,long? CustomerId,string Term,DateTime? Day);
+public sealed record HistoryFilter(bool All,long? CustomerId,string Term,DateTime? Day,
+    long[]? MatchedCustomerIds=null,bool SearchMovementText=false);
 public sealed record HistoryCursor(DateTime At,long Id);
 public sealed record HistoryPageData(List<Entry> Rows,HistoryCursor? Next,int? Total);
 public sealed record CycleData(List<Entry> Rows,int Total);
@@ -12,15 +13,34 @@ public static class HistoryQuery
     // A tuple comparison uses the ordered SQLite index even for pages far from the first.
     public static IQueryable<Entry> Filter(Books db,HistoryFilter filter,HistoryCursor? cursor=null)
     {
-        IQueryable<Entry> q=cursor==null?db.Transactions:db.Transactions.FromSqlInterpolated(
+        filter=Resolve(db,filter);
+        var ids=filter.MatchedCustomerIds;
+        IQueryable<Entry> q;
+        if(filter.CustomerId==null&&ids is {Length:>1})
+        {
+            // One JSON parameter avoids SQLite's variable limit for broad prefixes.
+            // The query still uses the existing customer/date/id index and cursor.
+            string json=JsonSerializer.Serialize(ids);
+            q=cursor==null
+                ?db.Transactions.FromSqlInterpolated($"SELECT * FROM Transactions WHERE CustomerId IN (SELECT value FROM json_each({json}))")
+                :db.Transactions.FromSqlInterpolated($"SELECT * FROM Transactions WHERE CustomerId IN (SELECT value FROM json_each({json})) AND (CreatedAt,Id) < ({cursor.At},{cursor.Id})");
+        }
+        else q=cursor==null?db.Transactions:db.Transactions.FromSqlInterpolated(
             $"SELECT * FROM Transactions WHERE (CreatedAt,Id) < ({cursor.At},{cursor.Id})");
         q=q.AsNoTracking().Include(x=>x.Customer);
         if(filter.CustomerId is long id)q=q.Where(x=>x.CustomerId==id);
-        else if(filter.All&&filter.Term.Length>0)
+        else if(ids is {Length:1})
         {
-            string s=filter.Term;
-            q=q.Where(x=>x.Customer.Name.Contains(s)||x.Customer.Phone.Contains(s)||
-                 (x.Details!=null&&x.Details.Contains(s))||(x.Notes!=null&&x.Notes.Contains(s)));
+            long match=ids[0];q=q.Where(x=>x.CustomerId==match);
+        }
+        else if(ids is {Length:0})
+        {
+            if(filter.SearchMovementText)
+            {
+                string s=filter.Term;
+                q=q.Where(x=>(x.Details!=null&&x.Details.Contains(s))||(x.Notes!=null&&x.Notes.Contains(s)));
+            }
+            else q=q.Where(x=>false);
         }
         if(filter.Day is DateTime d)
         {
@@ -29,9 +49,17 @@ public static class HistoryQuery
         }
         return q;
     }
+    static HistoryFilter Resolve(Books db,HistoryFilter filter)
+    {
+        if(!filter.All||filter.CustomerId!=null||filter.MatchedCustomerIds!=null||filter.Term.Length==0)return filter;
+        // Direct callers without a dashboard use the same search rules; only
+        // customers are read, never the full transaction list.
+        return new CustomerSearchIndex(db.Customers.AsNoTracking().ToList()).ResolveHistory(filter);
+    }
     public static HistoryPageData Read(Books db,HistoryFilter filter,HistoryCursor? cursor,bool count,int size=PageSize)
     {
         if(size<1||size>100)throw new ArgumentOutOfRangeException(nameof(size));
+        filter=Resolve(db,filter);
         var rows=Filter(db,filter,cursor).OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id).Take(size+1).ToList();
         bool more=rows.Count>size;
         if(more)rows.RemoveAt(size);

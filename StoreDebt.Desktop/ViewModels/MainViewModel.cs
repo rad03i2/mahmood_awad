@@ -14,7 +14,7 @@ public sealed class MainViewModel(Ledger ledger)
     public Customer? Person=>byId.GetValueOrDefault(Selected);
     public List<Customer> People {get;private set;}=[];
     Dictionary<long,Customer> byId=[];
-    Dictionary<long,string> searchIndex=[];
+    CustomerSearchIndex searchIndex=new([]);
     public long Collected {get;private set;}
     public long Debt {get;private set;}
 
@@ -50,7 +50,7 @@ public sealed class MainViewModel(Ledger ledger)
         var end=day.AddDays(1);
         long collected=db.Transactions.Where(x=>x.Type==Kind.Payment && x.CreatedAt>=day && x.CreatedAt<end).Sum(x=>x.Amount);
         return new DashboardData(people,people.ToDictionary(p=>p.Id),
-            people.ToDictionary(p=>p.Id,p=>string.Join(" ",p.Name,p.Phone,p.Address)),people.Sum(p=>p.CurrentBalance),collected);
+            new CustomerSearchIndex(people),people.Sum(p=>p.CurrentBalance),collected);
     }
     public void Apply(DashboardData data)
     {
@@ -58,18 +58,14 @@ public sealed class MainViewModel(Ledger ledger)
         if(Person==null)Select(People.FirstOrDefault()?.Id??0);
     }
     public void Refresh()=>Apply(ReadDashboard());
-    public IEnumerable<Customer> Matches()
-    {
-        var term=Digits(Search.Trim());
-        return term.Length==0?People:People.Where(p=>searchIndex[p.Id].Contains(term,StringComparison.CurrentCultureIgnoreCase));
-    }
+    public IReadOnlyList<Customer> Matches()=>searchIndex.Find(Search);
     public HistoryFilter CaptureHistory()
-        =>new(Page==Screen.History,Page==Screen.History?FilterId:Selected,
-            Page==Screen.History?Digits(Query.Trim()):"",Page==Screen.History?Date:null);
+        =>searchIndex.ResolveHistory(new(Page==Screen.History,Page==Screen.History?FilterId:Selected,
+            Page==Screen.History?Digits(Query.Trim()):"",Page==Screen.History?Date:null));
     public IQueryable<Entry> History(Books db)=>HistoryQuery.Filter(db,CaptureHistory());
     // Kept for callers that explicitly need the entire cycle. UI uses the bounded summary.
     public static List<Entry> Active(Books db,long id)=>HistoryQuery.ActiveRows(db,id)
         .OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id).ToList();
 }
 public sealed record DashboardData(List<Customer> People,Dictionary<long,Customer> ById,
-    Dictionary<long,string> SearchIndex,long Debt,long Collected);
+    CustomerSearchIndex SearchIndex,long Debt,long Collected);
