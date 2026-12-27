@@ -6,7 +6,6 @@ public sealed class Privacy
     [Theory]
     [InlineData(Secret.List)]
     [InlineData(Secret.Person)]
-    [InlineData(Secret.Total)]
     [InlineData(Secret.TodayPaid)]
     public void MaskOnlyInView(Secret key)
     {

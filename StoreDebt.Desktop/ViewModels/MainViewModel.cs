@@ -5,6 +5,10 @@ public enum Secret { Total, TodayPaid, List, Person }
 public sealed class MainViewModel(Ledger ledger)
 {
     readonly HashSet<Secret> revealed=[];
+    TotalDebtPin? totalPin;
+    TotalDebtPin Pin=>totalPin??=new(ledger.Root);
+    public bool TotalPinConfigured=>Pin.Configured;
+    public int TotalPinRetrySeconds=>Pin.RetrySeconds;
     public Screen Page { get; private set; }
     public long Selected {get;private set;}
     public long? FilterId {get;private set;}
@@ -38,7 +42,26 @@ public sealed class MainViewModel(Ledger ledger)
         }
     }
     public void ChangeQuery(string q){Query=q;FilterId=null;}
-    public void Toggle(Secret key){if(!revealed.Add(key))revealed.Remove(key);}
+    public void Toggle(Secret key)
+    {
+        // Only hiding is allowed without authentication for the total.
+        if(key==Secret.Total){revealed.Remove(key);return;}
+        if(!revealed.Add(key))revealed.Remove(key);
+    }
+    public TotalPinResult ConfigureTotalPin(string pin,string confirmation)
+    {
+        revealed.Remove(Secret.Total);
+        var result=Pin.Configure(pin,confirmation);
+        if(result==TotalPinResult.Granted)revealed.Add(Secret.Total);
+        return result;
+    }
+    public TotalPinResult UnlockTotal(string pin)
+    {
+        revealed.Remove(Secret.Total);
+        var result=Pin.Verify(pin);
+        if(result==TotalPinResult.Granted)revealed.Add(Secret.Total);
+        return result;
+    }
     public bool Visible(Secret key)=>revealed.Contains(key);
     public string Display(Secret key,long amount)=>Visible(key)?Money(amount):"••••••";
     public DashboardData ReadDashboard()

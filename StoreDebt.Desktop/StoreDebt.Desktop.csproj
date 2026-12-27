@@ -10,7 +10,7 @@
     <AssemblyTitle>StoreDebt Desktop</AssemblyTitle>
     <Product>دفتر ديون المحل</Product>
     <Company>Radwan Abd alhady Ahmed</Company>
-    <Version>1.2.2</Version>
+    <Version>1.2.3</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
