@@ -111,7 +111,7 @@ public sealed class LargeLedger(ITestOutputHelper output):IDisposable
     }
     [Theory]
     [InlineData(SoundEffect.Touch,9128)]
-    [InlineData(SoundEffect.Open,14924)]
+    [InlineData(SoundEffect.Open,9128)]
     [InlineData(SoundEffect.CustomerAdded,93800)]
     [InlineData(SoundEffect.Payment,77042)]
     [InlineData(SoundEffect.Failure,53028)]

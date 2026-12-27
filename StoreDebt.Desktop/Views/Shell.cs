@@ -93,7 +93,7 @@ public partial class Shell
     }
     void Navigate(Screen page,long? id=null)
     {
-        if(page!=vm.Page)UiSounds.Play(SoundEffect.Open);
+        // Button and menu handlers already play the single tap sound.
         vm.Go(page,id);Draw();
     }
     void Refresh()=>_=RefreshAsync();

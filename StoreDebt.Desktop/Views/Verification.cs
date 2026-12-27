@@ -100,27 +100,96 @@ public partial class Shell
         }
         await RefreshAsync();
         if(vm.People.Count!=263)throw new InvalidOperationException("Synthetic customer fixture failed");
-        Navigate(Screen.Customers);root.UpdateLayout();await WaitForViewReads();
-        if(Elements(root).OfType<Button>().Count(b=>b.Content as string=="حذف")!=20)
-            throw new InvalidOperationException("Customer page is not bounded");
-        Elements(root).OfType<Button>().Single(b=>b.Content as string=="التالي").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        root.UpdateLayout();
-        if(Elements(root).OfType<Button>().Count(b=>b.Content as string=="حذف")!=20)
-            throw new InvalidOperationException("Customer controls accumulated");
+        Navigate(Screen.Home,p.Id);root.UpdateLayout();await WaitForViewReads();root.UpdateLayout();
+        var homeCustomers=Elements(root).OfType<MoreRows<Customer>>().Single();
+        var homeHistory=Elements(root).OfType<MoreRows<Entry>>().Single();
+        await CheckMore(homeCustomers,20,40,x=>x.Id);
+        await CheckMore(homeHistory,HistoryQuery.PageSize,2*HistoryQuery.PageSize,x=>x.Id);
+        Navigate(Screen.Customers);root.UpdateLayout();
+        var directory=Elements(root).OfType<MoreRows<Customer>>().Single();
+        await CheckMore(directory,20,40,x=>x.Id);
+        while(directory.HasMore)
+        {
+            var n=directory.RowCount;
+            await ClickMore(directory);
+            if(directory.RowCount!=Math.Min(n+20,263))throw new InvalidOperationException("Customer batch size");
+        }
+        if(directory.RowCount!=263||directory.Items.OfType<Customer>().Select(x=>x.Id).Distinct().Count()!=263||
+            Elements(directory).OfType<Button>().Count(b=>b.Content as string=="حذف")>=100)
+            throw new InvalidOperationException("Customer rows should remain virtualized at end of list");
+        var search=Elements(root).OfType<TextBox>().Single();
+        search.Text="غير موجود في الاختبار";
+        await Task.Delay(350);root.UpdateLayout();
+        if(directory.RowCount!=0||directory.HasMore)throw new InvalidOperationException("Customer search must reset batches");
+        search.Clear();await Task.Delay(350);root.UpdateLayout();
+        if(directory.RowCount!=20||!directory.HasMore)throw new InvalidOperationException("Customer search reset failed");
+
+        Navigate(Screen.File,p.Id);root.UpdateLayout();await WaitForViewReads();root.UpdateLayout();
+        await CheckMore(Elements(root).OfType<MoreRows<Entry>>().Single(),25,50,x=>x.Id);
         Navigate(Screen.History);root.UpdateLayout();await WaitForViewReads();root.UpdateLayout();
-        if(Elements(root).OfType<Border>().Count(b=>b.ContextMenu!=null)!=HistoryQuery.PageSize)
-            throw new InvalidOperationException("History page is not bounded");
-        Elements(root).OfType<Button>().Single(b=>b.Content as string=="التالي").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var history=Elements(root).OfType<MoreRows<Entry>>().Single();
+        await CheckMore(history,HistoryQuery.PageSize,2*HistoryQuery.PageSize,x=>x.Id);
+        for(int n=0;n<8;n++)await ClickMore(history);
+        if(history.RowCount!=250||history.Items.OfType<Entry>().Select(x=>x.Id).Distinct().Count()!=250||
+            Elements(history).OfType<Border>().Count(b=>b.ContextMenu!=null)>=100)
+            throw new InvalidOperationException("History rows should stay virtualized without duplicate entries");
+        Elements(root).OfType<TextBox>().First(t=>t.Tag as string=="بحث في الحركات أو اسم الزبون").Text="غير موجود في الاختبار";
         await WaitForViewReads();root.UpdateLayout();
-        if(Elements(root).OfType<Border>().Count(b=>b.ContextMenu!=null)!=HistoryQuery.PageSize)
-            throw new InvalidOperationException("History controls accumulated");
+        if(history.RowCount!=0||history.HasMore)throw new InvalidOperationException("History search must reset batches");
+
         Navigate(Screen.Settings);root.UpdateLayout();
         if(Elements(root).OfType<Button>().Any(b=>b.Content as string=="حذف الزبون"))
             throw new InvalidOperationException("Settings still creates customer rows");
         Elements(root).OfType<Button>().Single(b=>b.Content as string=="إدارة الزبائن وحذف الحسابات").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         root.UpdateLayout();
-        if(vm.Page!=Screen.ManageCustomers||Elements(root).OfType<Button>().Count(b=>b.Content as string=="حذف الزبون")!=20)
-            throw new InvalidOperationException("Customer management page is not bounded");
+        if(vm.Page!=Screen.ManageCustomers)throw new InvalidOperationException("Customer management page failed");
+        await CheckMore(Elements(root).OfType<MoreRows<Customer>>().Single(),20,40,x=>x.Id);
+        if(UiSounds.AssetName(SoundEffect.Open)!=UiSounds.AssetName(SoundEffect.Touch)||
+            UiSounds.Duration(SoundEffect.Open)!=UiSounds.Duration(SoundEffect.Touch))
+            throw new InvalidOperationException("Opening screens must use the tap sound");
+        Console.WriteLine("Load-more smoke passed: hidden scrollbars, all lists, preserved rows, no duplicates, virtualization and search reset.");
+        async Task CheckMore<TItem>(MoreRows<TItem> list,int first,int second,Func<TItem,long> id) where TItem:class
+        {
+            root.UpdateLayout();
+            if(list.RowCount!=first||!list.HasMore||list.Scroller?.VerticalScrollBarVisibility!=ScrollBarVisibility.Hidden||
+                list.Scroller.PanningMode!=PanningMode.VerticalOnly||!VirtualizingPanel.GetIsVirtualizing(list))
+                throw new InvalidOperationException("Initial batch, hidden scroll or virtualization failed");
+            var original=list.Items.OfType<TItem>().Select(id).ToArray();
+            var scroll=list.Scroller!;
+            scroll.ScrollToTop();root.UpdateLayout();
+            if(Elements(list).OfType<Button>().Any(b=>b.Content as string is "التالي" or "السابق"))
+                throw new InvalidOperationException("Old pagination still exists");
+            var topMore=Elements(list).OfType<Button>().FirstOrDefault(b=>b.Content as string=="المزيد");
+            if(topMore!=null&&topMore.TranslatePoint(new Point(0,0),scroll).Y<scroll.ViewportHeight)
+                throw new InvalidOperationException("More must be at the end, not fixed below the viewport");
+            await ClickMore(list);
+            if(list.RowCount!=second||!list.Items.OfType<TItem>().Take(first).Select(id).SequenceEqual(original)||
+                list.Items.OfType<TItem>().Select(id).Distinct().Count()!=second||scroll.VerticalOffset<=0)
+                throw new InvalidOperationException("More must append while preserving old records and scroll");
+        }
+        async Task ClickMore<TItem>(MoreRows<TItem> list) where TItem:class
+        {
+            var scroll=list.Scroller!;
+            Button? more=null;
+            for(int attempt=0;attempt<5;attempt++)
+            {
+                scroll.ScrollToEnd();root.UpdateLayout();
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);
+                root.UpdateLayout();
+                more=Elements(list).OfType<Button>().FirstOrDefault(b=>b.Content as string=="المزيد"&&b.IsEnabled);
+                if(more!=null)
+                {
+                    var top=more.TranslatePoint(new Point(0,0),scroll).Y;
+                    if(top<scroll.ViewportHeight&&top+more.ActualHeight>0)break;
+                    more=null;
+                }
+            }
+            if(more==null)throw new InvalidOperationException("More footer not reachable by scrolling");
+            more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,more));
+            await WaitForViewReads();root.UpdateLayout();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);
+            root.UpdateLayout();
+        }
         foreach(var effect in Enum.GetValues<SoundEffect>())using(UiSounds.OpenAsset(effect)){}
         static IEnumerable<DependencyObject> Elements(DependencyObject parent)
         {

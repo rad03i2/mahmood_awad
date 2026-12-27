@@ -11,25 +11,32 @@ public partial class Shell
     }
     FrameworkElement HistoryPanel(bool mini,TextBlock? count=null,TextBox? search=null,DatePicker? date=null,Button? clear=null)
     {
-        var list=new StackPanel();
-        var scroll=Scroll(list);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
-        var pageLabel=T("",13,Muted,true,true);
-        var previousCursors=new Stack<HistoryCursor?>();
-        HistoryCursor? cursor=null,next=null;
+        HistoryCursor? next=null;
         CancellationTokenSource? request=null;
-        bool loading=false;
-        Button previous=null!,following=null!;
-        previous=Btn("السابق",()=>{if(!loading&&previousCursors.Count>0){cursor=previousCursors.Pop();Start(false);}},compact:true);
-        following=Btn("التالي",()=>{if(!loading&&next!=null){previousCursors.Push(cursor);cursor=next;Start(false);}},compact:true);
-        var footer=Row(8,previous,pageLabel,following);
-        footer.HorizontalAlignment=HorizontalAlignment.Center;footer.Margin=new Thickness(0,8,0,0);
+        bool loading=false,initial=true;
+        var filter=vm.CaptureHistory();
+        MoreRows<Entry> list=null!;
+        list=new MoreRows<Entry>(e=>HistoryRow(e,mini,filter.All),"لا توجد حركات",()=>{
+            if(loading)return;
+            if(initial)Start(true);
+            else if(next!=null)Start(false);
+        });
         void Start(bool reset,int delay=0)
         {
-            if(reset){previousCursors.Clear();cursor=null;next=null;if(count!=null)count.Text="جارٍ حساب الحركات…";}
+            if(reset)
+            {
+                next=null;initial=true;filter=vm.CaptureHistory();
+                if(count!=null)count.Text="جارٍ حساب الحركات…";
+                list.Reset([],true,"جارٍ تحميل الحركات…",false);
+            }
+            else
+            {
+                if(loading||next==null)return;
+                list.SetTail("جارٍ تحميل الحركات…",false);
+            }
             request?.Cancel();var source=new CancellationTokenSource();request=source;
-            var filter=vm.CaptureHistory();var position=cursor;
-            loading=true;previous.IsEnabled=following.IsEnabled=false;
-            list.Children.Clear();list.Children.Add(Pad(T("جارٍ تحميل الحركات…",15,Muted,false,true),0,22));
+            var currentFilter=filter;var position=reset?null:next;
+            loading=true;
             TrackView(Load());
             async Task Load()
             {
@@ -38,33 +45,25 @@ public partial class Shell
                     if(delay>0)await Task.Delay(delay,source.Token);
                     var result=await ReadView(()=>{
                         using var db=ledger.Open();
-                        return HistoryQuery.Read(db,filter,position,reset&&count!=null);
+                        return HistoryQuery.Read(db,currentFilter,position,reset&&count!=null);
                     },source.Token);
                     if(source.IsCancellationRequested||!ReferenceEquals(source,request))return;
-                    list.Children.Clear();
-                    foreach(var e in result.Rows)list.Children.Add(HistoryRow(e,mini,filter.All));
-                    if(result.Rows.Count==0)list.Children.Add(Pad(T("لا توجد حركات",15,Muted,false,true),0,25));
+                    next=result.Next;initial=false;
+                    if(reset)list.Reset(result.Rows,next!=null);
+                    else list.Append(result.Rows,next!=null);
                     if(count!=null&&result.Total is int total)count.Text="عدد الحركات  ·  "+Num(total);
-                    next=result.Next;
-                    pageLabel.Text="صفحة "+Num(previousCursors.Count+1);
-                    scroll.ScrollToTop();
                 }
                 catch(OperationCanceledException){}
                 catch(Exception ex)
                 {
                     if(source.IsCancellationRequested||!ReferenceEquals(source,request))return;
                     BackupWorker.Log(ledger.Root,"history",ex);
-                    next=null;list.Children.Clear();list.Children.Add(Pad(T("تعذّر تحميل الحركات. حاول مجددًا.",15,Red,false,true),0,22));
-                    list.Children.Add(Btn("إعادة المحاولة",()=>Start(true)));
-                    if(count!=null)count.Text="تعذّر حساب الحركات";
+                    list.SetTail("تعذّر التحميل — إعادة المحاولة",true);
+                    if(reset&&count!=null)count.Text="تعذّر حساب الحركات";
                 }
                 finally
                 {
-                    if(ReferenceEquals(source,request))
-                    {
-                        loading=false;request=null;
-                        previous.IsEnabled=previousCursors.Count>0;following.IsEnabled=next!=null;
-                    }
+                    if(ReferenceEquals(source,request)){loading=false;request=null;}
                     source.Dispose();
                 }
             }
@@ -76,7 +75,7 @@ public partial class Shell
         if(date!=null)
             date.SelectedDateChanged+=(_,_)=>{vm.Date=date.SelectedDate?.Date;Start(true,120);};
         if(clear!=null)clear.Click+=(_,_)=>Start(true,120);
-        return Down("* a",scroll,footer);
+        return list;
     }
     FrameworkElement HistoryRow(Entry e,bool mini,bool all)
     {
