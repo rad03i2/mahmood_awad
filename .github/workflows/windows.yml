@@ -27,11 +27,14 @@ jobs:
             choco install innosetup --yes --no-progress
             if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
           }
-      - name: Build and verify installer
+      - name: Build installer
+        timeout-minutes: 5
         shell: pwsh
-        run: |
-          ./build-installer.ps1
-          ./installer/verify.ps1
+        run: ./build-installer.ps1
+      - name: Verify installer on clean Windows
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./installer/verify.ps1
       - uses: actions/upload-artifact@v6
         with:
           name: StoreDebt-Installer-x64
