@@ -48,11 +48,10 @@ public partial class Shell
             Metric("عدد الزبائن","الحسابات المسجلة في البرنامج",new Border{Height=38,Child=T(Num(vm.People.Count),27,Ink,true)}));
         var account=new Border();
         var search=Input("بحث",vm.Search);
-        var visibleRows=new Dictionary<long,(Border AvatarHost,Customer Person)>();
-        var list=new PagedRows<Customer>(p=>{
+        PagedRows<Customer> list=null!;
+        list=new PagedRows<Customer>(p=>{
             var badge=T(vm.Display(Secret.List,p.CurrentBalance),14,p.CurrentBalance>0?Red:Green,true,true);
             var avatar=new Border{Child=Avatar(p,39,p.Id==vm.Selected)};
-            visibleRows[p.Id]=(avatar,p);
             var layout=Across("48 * 104",avatar,
                 Col(3,T(p.Name,15,Ink,true),string.IsNullOrEmpty(p.Phone)?null:T(p.Phone,13,Muted)),
                 Col(1,T("الدين الحالي",12,Muted,false,true),badge));
@@ -60,15 +59,18 @@ public partial class Shell
                 long old=vm.Selected;
                 if(old==p.Id)return;
                 vm.Select(p.Id);
-                if(visibleRows.TryGetValue(old,out var prev))prev.AvatarHost.Child=Avatar(prev.Person,39,false);
-                avatar.Child=Avatar(p,39,true);
+                list.VisitRealized((person,row)=>{
+                    if((person.Id==old||person.Id==p.Id)&&row is Button {Tag:Border host})
+                        host.Child=Avatar(person,39,person.Id==p.Id);
+                });
                 ShowAccount();
             },White);
+            b.Tag=avatar;
             b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             b.BorderThickness=new(0);
             b.Margin=new Thickness(0,2,0,2);b.Height=72;b.Padding=new Thickness(10,7,10,7);
             CustomerMenu(b,p);return b;
-        },"لا توجد نتائج",visibleRows.Clear);
+        },"لا توجد نتائج");
         void Fill(){list.Reset(vm.Matches().ToList());}
         void ShowAccount()
         {

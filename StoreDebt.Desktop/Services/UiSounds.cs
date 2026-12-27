@@ -12,12 +12,12 @@ public static class UiSounds
     static long priorityUntil,lastTap;
     public static string AssetName(SoundEffect effect)=>effect switch
     {
-        SoundEffect.Touch=>"touch.wav",SoundEffect.Open=>"open.wav",SoundEffect.CustomerAdded=>"subscriber_added.wav",
+        SoundEffect.Touch or SoundEffect.Open=>"touch.wav",SoundEffect.CustomerAdded=>"subscriber_added.wav",
         SoundEffect.Payment=>"payment_success.wav",_=>"payment_failed.wav"
     };
     public static int Duration(SoundEffect effect)=>effect switch
     {
-        SoundEffect.Touch=>103,SoundEffect.Open=>155,SoundEffect.CustomerAdded=>1063,SoundEffect.Payment=>874,_=>601
+        SoundEffect.Touch or SoundEffect.Open=>103,SoundEffect.CustomerAdded=>1063,SoundEffect.Payment=>874,_=>601
     };
     public static Stream OpenAsset(SoundEffect effect)=>typeof(UiSounds).Assembly.GetManifestResourceStream("StoreDebt.Sound."+AssetName(effect))
         ??throw new InvalidDataException("Missing embedded sound: "+AssetName(effect));
@@ -27,7 +27,7 @@ public static class UiSounds
         {
             foreach(var effect in Enum.GetValues<SoundEffect>())
             {
-                if(players.ContainsKey(effect))continue;
+                if(effect==SoundEffect.Open||players.ContainsKey(effect))continue;
                 Stream? stream=null;SoundPlayer? player=null;
                 try
                 {
@@ -42,9 +42,11 @@ public static class UiSounds
     {
         lock(gate)
         {
+            // Opening a screen is the same tap, not a second popup sound.
+            if(effect==SoundEffect.Open)effect=SoundEffect.Touch;
             if(!players.TryGetValue(effect,out var sound))return;
             long now=Environment.TickCount64;
-            bool navigation=effect is SoundEffect.Touch or SoundEffect.Open;
+            bool navigation=effect==SoundEffect.Touch;
             if(navigation&&now<priorityUntil)return;
             if(effect==SoundEffect.Touch&&now-lastTap<45)return;
             if(effect==SoundEffect.Touch)lastTap=now;
