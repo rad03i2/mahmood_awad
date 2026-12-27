@@ -49,7 +49,7 @@ public sealed class Archive(Ledger ledger)
                     Books.Execute(copy,"PRAGMA journal_mode=DELETE;");
                     Snapshot.Check(copy);
                 }
-                var info=new Manifest(DateTime.UtcNow,Version,Books.Schema,state.DataRevision,
+                var info=new Manifest(DateTime.UtcNow,Fmt.Version,Books.Schema,state.DataRevision,
                     new FileInfo(path).Length,Snapshot.Hash(path),state.Origin,purpose);
                 using(var zip=ZipFile.Open(temp,ZipArchiveMode.Create))
                 {
