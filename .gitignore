@@ -16,3 +16,6 @@ smoke-failure.txt
 *.sdbak.tmp
 
 Installer_Output/
+
+total-debt-pin.bin
+.total-pin-*.tmp

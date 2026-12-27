@@ -16,7 +16,12 @@ public partial class Shell
             b.ToolTip=label;
             System.Windows.Automation.AutomationProperties.SetName(b,label);
         }
-        b=Btn("",()=>{vm.Toggle(key);UpdateIcon();update();},Clear,Muted,true);
+        void Changed(){UpdateIcon();update();}
+        b=Btn("",()=>{
+            if(key==Secret.Total&&!vm.Visible(key)){TotalDebtPinDialog(Changed);return;}
+            vm.Toggle(key);Changed();
+        },Clear,Muted,true);
+        b.Tag=key;
         b.Width=37;b.Padding=new Thickness(3);UpdateIcon();return b;
     }
     FrameworkElement Amount(Secret key,long value,double size,string color)

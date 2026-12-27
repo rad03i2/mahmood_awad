@@ -50,7 +50,10 @@ foreach ($folder in $data) {
     Set-Content -LiteralPath (Join-Path $folder 'storedebt.db') 'synthetic database sentinel'
     Set-Content -LiteralPath (Join-Path $folder 'Backups/marker.sdbak') 'synthetic backup sentinel'
 }
+$pinMarker = Join-Path $data[0] 'total-debt-pin.bin'
+Set-Content -LiteralPath $pinMarker 'synthetic PIN verifier sentinel'
 function Assert-Data {
+    if ((Get-Content -LiteralPath $pinMarker -Raw).Trim() -ne 'synthetic PIN verifier sentinel') { throw 'Local PIN verifier was modified' }
     foreach ($folder in $data) {
         if ((Get-Content -LiteralPath (Join-Path $folder 'storedebt.db') -Raw).Trim() -ne 'synthetic database sentinel') { throw 'Ledger was modified' }
         if ((Get-Content -LiteralPath (Join-Path $folder 'Backups/marker.sdbak') -Raw).Trim() -ne 'synthetic backup sentinel') { throw 'Backup was modified' }

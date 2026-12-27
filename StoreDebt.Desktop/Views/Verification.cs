@@ -31,13 +31,43 @@ public partial class Shell
         if(vm.Debt!=407500 || vm.Collected!=16000 || p.CurrentBalance!=27500)
             throw new InvalidDataException("Dashboard totals");
         var update=Elements(root).OfType<Button>().Single(b=>b.Content as string=="تحديث البرنامج");
-        var eye=Elements(root).OfType<Button>().First(b=>b.ToolTip as string=="إظهار المبلغ");
+        var eye=Elements(root).OfType<Button>().Single(b=>b.Tag is Secret key&&key==Secret.Total);
         if(eye.Content is not Viewbox)throw new InvalidOperationException("Vector eye icon missing");
-        eye.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,eye));
-        if(eye.ToolTip as string!="إخفاء المبلغ")throw new InvalidOperationException("Eye toggle failed");
-        eye.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,eye));
-        foreach(var key in Enum.GetValues<Secret>())vm.Toggle(key);
+        void OpenEye(Button b){b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,b));root.UpdateLayout();}
+        void EnterPin(params string[] values)
+        {
+            var boxes=Elements(overlay).OfType<PasswordBox>().ToArray();
+            if(boxes.Length!=values.Length||boxes.Any(b=>b.PasswordChar!='*'||b.MaxLength!=4))
+                throw new InvalidOperationException("PIN must use masked four-digit inputs");
+            for(int i=0;i<values.Length;i++)boxes[i].Password=values[i];
+        }
+        OpenEye(eye);
+        if(!overlay.IsVisible||vm.Visible(Secret.Total))throw new InvalidOperationException("Total must start locked");
+        EnterPin("2468","2469");Click("حفظ وإظهار");
+        if(!overlay.IsVisible||vm.Visible(Secret.Total))throw new InvalidOperationException("Mismatched setup revealed total");
+        EnterPin("2468","2468");Click("حفظ وإظهار");
+        if(overlay.IsVisible||!vm.Visible(Secret.Total)||eye.ToolTip as string!="إخفاء المبلغ")
+            throw new InvalidOperationException("PIN setup did not reveal total");
+        OpenEye(eye);
+        if(overlay.IsVisible||vm.Visible(Secret.Total))throw new InvalidOperationException("Hiding must be immediate");
+        OpenEye(eye);EnterPin("2469");Click("إظهار المبلغ");
+        if(!overlay.IsVisible||vm.Visible(Secret.Total))throw new InvalidOperationException("Wrong PIN revealed total");
+        Click("إلغاء");
+        if(overlay.IsVisible||vm.Visible(Secret.Total))throw new InvalidOperationException("Cancel revealed total");
+        OpenEye(eye);EnterPin("2468");Click("إظهار المبلغ");
+        if(overlay.IsVisible||!vm.Visible(Secret.Total))throw new InvalidOperationException("Correct PIN did not reveal total");
+        foreach(var key in new[]{Secret.TodayPaid,Secret.List,Secret.Person})
+        {
+            var other=Elements(root).OfType<Button>().Single(b=>b.Tag is Secret secret&&secret==key);
+            OpenEye(other);
+            if(overlay.IsVisible||!vm.Visible(key))throw new InvalidOperationException("Other eye unexpectedly requires PIN");
+        }
         Draw();await Capture("visible");
+        Navigate(Screen.Settings);root.UpdateLayout();Navigate(Screen.Home);root.UpdateLayout();
+        if(vm.Visible(Secret.Total))throw new InvalidOperationException("Navigation must relock the total");
+        OpenEye(Elements(root).OfType<Button>().Single(b=>b.Tag is Secret key&&key==Secret.Total));
+        EnterPin("2468");Click("إظهار المبلغ");
+        if(!vm.Visible(Secret.Total))throw new InvalidOperationException("PIN required after navigation");
         CustomerForm();await Capture("create");CloseModal();
         Transaction(p,Kind.Debt);await Capture("debt");
         var quick=ButtonByName("1,000");
