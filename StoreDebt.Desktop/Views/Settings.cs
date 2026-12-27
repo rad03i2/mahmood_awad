@@ -94,7 +94,8 @@ public partial class Shell
             Btn("استعادة من Google Drive",()=>RestoreDialog(worker.Cloud,true)))));
         return Scroll(Col(18,Header("الإعدادات","الصوت وإدارة الحسابات وحماية البيانات",Btn("حول البرنامج",About)),
             speech,manage,backup,external,drive,Card(Col(10,T("معلومات النظام",18,Ink,true),
-            T("دفتر ديون المحل    ·    الإصدار "+Fmt.Version+"    ·    SQLite محلية تعمل بدون إنترنت"),P(ledger.FilePath)))));
+            T("دفتر ديون المحل    ·    الإصدار "+Fmt.Version+"    ·    SQLite محلية تعمل بدون إنترنت"),
+            Primary("البحث عن تحديث البرنامج",CheckForUpdates),P(ledger.FilePath)))));
     }
     static string? FindDrive()
     {

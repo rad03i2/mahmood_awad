@@ -8,9 +8,16 @@ public partial class Shell
     Button Eye(Secret key,Action update)
     {
         Button? b=null;
-        TextBlock Icon()=>Glyph(vm.Visible(key)?"\uED1A":"\uE7B3",17,Muted);
-        b=Btn(Icon(),()=>{vm.Toggle(key);b!.Content=Icon();update();},Clear,Muted,true);
-        b.Width=37;b.Padding=new Thickness(3);b.ToolTip="إظهار المبلغ أو إخفاؤه";return b;
+        void UpdateIcon()
+        {
+            bool visible=vm.Visible(key);
+            b!.Content=EyeIcon(visible);
+            var label=visible?"إخفاء المبلغ":"إظهار المبلغ";
+            b.ToolTip=label;
+            System.Windows.Automation.AutomationProperties.SetName(b,label);
+        }
+        b=Btn("",()=>{vm.Toggle(key);UpdateIcon();update();},Clear,Muted,true);
+        b.Width=37;b.Padding=new Thickness(3);UpdateIcon();return b;
     }
     FrameworkElement Amount(Secret key,long value,double size,string color)
     {
@@ -19,17 +26,26 @@ public partial class Shell
             HorizontalAlignment=HorizontalAlignment.Left,Height=size+11};
         return Across("* 38",fit,Eye(key,()=>number.Text=vm.Display(key,value)));
     }
-    FrameworkElement Metric(string label,string sub,string icon,string color,FrameworkElement value)=>
-        Card(Across("* 44",Col(2,T(label,14,Ink,true),value,T(sub,12,Muted)),
-            new Border{Child=Glyph(icon,19,color),CornerRadius=new(13),Background=Brush(color==Red?Blush:Mint),
-                Height=41,Width=41,VerticalAlignment=VerticalAlignment.Top}),15);
+    static FrameworkElement EyeIcon(bool visible)
+    {
+        // Draw in device-independent units so outlines remain sharp on high-DPI displays.
+        var outline=visible
+            ?"M 2,12 C 5,6 8.5,4.5 12,4.5 C 15.5,4.5 19,6 22,12 C 19,18 15.5,19.5 12,19.5 C 8.5,19.5 5,18 2,12 Z M 15,12 A 3,3 0 1 1 9,12 A 3,3 0 1 1 15,12 Z"
+            :"M 2,12 C 3.3,9.4 5,7.4 7,6.1 M 10,4.7 C 14.6,3.8 19,6.4 22,12 C 21,14.1 19.7,15.7 18.2,17 M 15,19.1 C 9.7,20.7 5.1,17.6 2,12 M 10,10 A 3,3 0 0 0 14,14 M 3,3 L 21,21";
+        return new Viewbox{Width=23,Height=23,FlowDirection=FlowDirection.LeftToRight,
+            Child=new System.Windows.Shapes.Path{Data=Geometry.Parse(outline),Stroke=Brush(Muted),
+                StrokeThickness=1.9,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
+                StrokeLineJoin=PenLineJoin.Round,Stretch=Stretch.None}};
+    }
+    FrameworkElement Metric(string label,string sub,FrameworkElement value)=>
+        Card(Col(2,T(label,14,Ink,true),value,T(sub,12,Muted)),15);
     FrameworkElement Home()
     {
-        var head=Header("إدارة حسابات الزبائن",Today,Row(12,Btn("تحديث",Refresh),Add()),false);
+        var head=Header("إدارة حسابات الزبائن",Today,Row(9,Btn("تحديث البرنامج",CheckForUpdates),Btn("تحديث البيانات",Refresh),Add()),false);
         var cards=Across("* 16 * 16 *",
-            Metric("إجمالي الديون","إجمالي المطلوب من الزبائن","\uE8A1",Red,Amount(Secret.Total,vm.Debt,27,Red)),new Border(),
-            Metric("تحصيلات اليوم","التسديدات المسجلة منذ بداية اليوم","\uE8C7",Green,Amount(Secret.TodayPaid,vm.Collected,27,Green)),new Border(),
-            Metric("عدد الزبائن","الحسابات المسجلة في البرنامج","\uE716",Ink,new Border{Height=38,Child=T(Num(vm.People.Count),27,Ink,true)}));
+            Metric("إجمالي الديون","إجمالي المطلوب من الزبائن",Amount(Secret.Total,vm.Debt,27,Red)),new Border(),
+            Metric("تحصيلات اليوم","التسديدات المسجلة منذ بداية اليوم",Amount(Secret.TodayPaid,vm.Collected,27,Green)),new Border(),
+            Metric("عدد الزبائن","الحسابات المسجلة في البرنامج",new Border{Height=38,Child=T(Num(vm.People.Count),27,Ink,true)}));
         var account=new Border();
         var search=Input("بحث",vm.Search);
         var list=new StackPanel();

@@ -14,3 +14,5 @@ TestResults/
 verification/
 smoke-failure.txt
 *.sdbak.tmp
+
+Installer_Output/

@@ -16,7 +16,7 @@ public partial class App : Application
         else
         {
             mutex=new Mutex(true,@"Local\StoreDebt.Desktop.v1",out bool owner);
-            if(!owner){MessageBox.Show("دفتر ديون المحل مفتوح بالفعل.");Shutdown();return;}
+            if(!owner){if(!e.Args.Contains("--startup"))MessageBox.Show("دفتر ديون المحل مفتوح بالفعل.");Shutdown();return;}
         }
         DispatcherUnhandledException+=(_,args)=>{
             args.Handled=true;Fail(args.Exception);
