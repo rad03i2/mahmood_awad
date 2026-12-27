@@ -14,6 +14,7 @@ public partial class Shell
         HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
         Padding=new Thickness(22,12,22,12),Margin=new Thickness(0,0,0,22),IsHitTestVisible=false};
     bool busy;
+    bool fullscreen;
     int toastNo;
     Action? cancel;
 
@@ -33,7 +34,7 @@ public partial class Shell
         Background=Brush("#F4F9F7");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Width=1366;Height=768;MinWidth=850;MinHeight=520;
-        if(!preview)WindowState=WindowState.Maximized;
+        if(!preview)SetFullscreen(true);
         root.Children.Add(Across("245 *",nav,content));
         root.Children.Add(overlay);root.Children.Add(toast);
         root.FlowDirection=FlowDirection.RightToLeft;
@@ -44,6 +45,10 @@ public partial class Shell
             root.LayoutTransform=new ScaleTransform(factor,factor);
         };
         PreviewKeyDown+=(_,e)=>{
+            if(e.Key==Key.F11 && !busy)
+            {
+                SetFullscreen(!fullscreen);nav.Child=Sidebar();e.Handled=true;return;
+            }
             if(e.Key==Key.Escape && !busy)
             {
                 if(overlay.IsVisible)(cancel??CloseModal)();
@@ -63,6 +68,14 @@ public partial class Shell
                 Dispatcher.InvokeAsync(()=>Notice(worker.LocalStatus,true));
         };
         vm.Refresh();Draw();
+    }
+    void SetFullscreen(bool value)
+    {
+        fullscreen=value;
+        WindowState=WindowState.Normal;
+        WindowStyle=value?WindowStyle.None:WindowStyle.SingleBorderWindow;
+        ResizeMode=value?ResizeMode.NoResize:ResizeMode.CanResize;
+        WindowState=value?WindowState.Maximized:WindowState.Normal;
     }
     void Navigate(Screen page,long? id=null)
     {
@@ -141,7 +154,9 @@ public partial class Shell
         website.MinHeight=24;website.Padding=new Thickness(4);website.FontSize=12;
         var info=Card(Col(3,T("الإصدار "+Fmt.Version,12,White,true,true),
             T("إدارة ديون وحسابات الزبائن",12,"#DCF7EB",false,true),
-            T("رضوان عبدالهادي",12,White,false,true),website),11,"#003325",14,false);
+            T("رضوان عبدالهادي",12,White,false,true),website,
+            Row(5,Btn(fullscreen?"نافذة (F11)":"ملء الشاشة (F11)",()=>{SetFullscreen(!fullscreen);nav.Child=Sidebar();},Clear,White,true),
+                Btn("خروج",Close,Clear,White,true))),11,"#003325",14,false);
         var block=Pad(Down("a 34 a * a",Col(14,brand,new Border{Height=1,Background=Brush("#217154")}),new Border(),
             Col(6,Link(Screen.Home,"\uE80F","الرئيسية"),Link(Screen.Customers,"\uE716","الزبائن"),
             Link(Screen.History,"\uE81C","سجل الحركات"),Link(Screen.Settings,"\uE713","الإعدادات"),

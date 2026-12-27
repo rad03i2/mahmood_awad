@@ -30,6 +30,12 @@ public partial class Shell
         var p=vm.Person!;
         if(vm.Debt!=407500 || vm.Collected!=16000 || p.CurrentBalance!=27500)
             throw new InvalidDataException("Dashboard totals");
+        var update=Elements(root).OfType<Button>().Single(b=>b.Content as string=="تحديث البرنامج");
+        var eye=Elements(root).OfType<Button>().First(b=>b.ToolTip as string=="إظهار المبلغ");
+        if(eye.Content is not Viewbox)throw new InvalidOperationException("Vector eye icon missing");
+        eye.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,eye));
+        if(eye.ToolTip as string!="إخفاء المبلغ")throw new InvalidOperationException("Eye toggle failed");
+        eye.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,eye));
         foreach(var key in Enum.GetValues<Secret>())vm.Toggle(key);
         Draw();Capture("visible");
         CustomerForm();Capture("create");CloseModal();
@@ -64,6 +70,12 @@ public partial class Shell
             Navigate(screen,screen==Screen.History?null:p.Id);Capture(screen.ToString());
         }
         About();Capture("about");CloseModal();
+        SetFullscreen(true);
+        if(!fullscreen || WindowStyle!=WindowStyle.None || WindowState!=WindowState.Maximized)
+            throw new InvalidOperationException("Fullscreen failed");
+        SetFullscreen(false);
+        if(WindowStyle!=WindowStyle.SingleBorderWindow || WindowState!=WindowState.Normal)
+            throw new InvalidOperationException("Window restore failed");
         static IEnumerable<DependencyObject> Elements(DependencyObject parent)
         {
             for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)

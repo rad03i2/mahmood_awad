@@ -1,6 +1,6 @@
 ProductName=دفتر ديون المحل
 InternalProductName=StoreDebt Desktop
-Version=1.0.1
+Version=1.1.0
 Publisher=Radwan Abd alhady Ahmed
 MainExe=دفتر_ديون_المحل.exe
 InstallFolder=C:\Program Files\StoreDebt Desktop
@@ -9,3 +9,7 @@ Platform=Windows x64
 Package only Release_App. Do not include verification data or developer files.
 Installer must NEVER delete %LOCALAPPDATA%\StoreDebt.Desktop
 Installer must NEVER delete %LOCALAPPDATA%\StoreDebt (previous app)
+
+Installer=Installer_Output\StoreDebt-Setup-x64.exe (Inno Setup 6)
+Startup=HKLM\Software\Microsoft\Windows\CurrentVersion\Run: StoreDebtDesktop
+Elevation=Installer only; application runs as signed-in Windows user.
