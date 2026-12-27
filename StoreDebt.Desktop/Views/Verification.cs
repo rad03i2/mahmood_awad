@@ -21,10 +21,12 @@ public partial class Shell
         Transaction(p,Kind.Payment);Capture("payment");CloseModal();
         Statement(p);Capture("statement");CloseModal();
         var receipt=Render(Paper(p));
+        var sample=new JpegBitmapEncoder{QualityLevel=82};sample.Frames.Add(BitmapFrame.Create(receipt));
+        using(var file=File.Create("verification/paper.jpg"))sample.Save(file);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(receipt));using(var stream=File.Create("verification/receipt.png"))png.Save(stream);
         foreach(var screen in new[]{Screen.Customers,Screen.File,Screen.History,Screen.Settings})
         {
-            Navigate(screen,p.Id);Capture(screen.ToString());
+            Navigate(screen,screen==Screen.History?null:p.Id);Capture(screen.ToString());
         }
         About();Capture("about");CloseModal();
         ledger.Archive.Sync();
@@ -32,7 +34,7 @@ public partial class Shell
         void Capture(string name)
         {
             root.UpdateLayout();
-            var jpeg=new JpegBitmapEncoder{QualityLevel=86};jpeg.Frames.Add(BitmapFrame.Create(Render(root,1)));
+            var jpeg=new JpegBitmapEncoder{QualityLevel=86};jpeg.Frames.Add(BitmapFrame.Create(Render((Border)Content,1)));
             using var file=File.Create("verification/"+name+".jpg");jpeg.Save(file);
         }
     }

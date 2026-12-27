@@ -13,7 +13,7 @@ public partial class Shell : Window
     static TextBlock T(string? text,double size=15,string color=Ink,bool bold=false,bool center=false) =>
         new(){Text=Digits(text),FontSize=size,Foreground=Brush(color),
             FontWeight=bold?FontWeights.Bold:FontWeights.Normal, VerticalAlignment=VerticalAlignment.Center,
-            TextAlignment=center?TextAlignment.Center:TextAlignment.Right,
+            TextAlignment=center?TextAlignment.Center:TextAlignment.Left,
             TextTrimming=TextTrimming.CharacterEllipsis};
     static TextBlock P(string text,string color=Muted,double size=14,bool center=false)
     {
@@ -89,7 +89,7 @@ public partial class Shell : Window
     static Button Primary(object label,Action click)=>Btn(label,click,Green,White);
     static TextBox Input(string hint="",string? value="",int length=200)
     {
-        var box=new TextBox{Tag=hint,Text=Digits(value),MaxLength=length,TextAlignment=TextAlignment.Right};
+        var box=new TextBox{Tag=hint,Text=Digits(value),MaxLength=length,TextAlignment=TextAlignment.Left};
         box.TextChanged+=(_,_)=>{
             var s=Digits(box.Text);
             if(s!=box.Text){int i=box.CaretIndex;box.Text=s;box.CaretIndex=i;}

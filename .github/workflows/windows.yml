@@ -31,9 +31,18 @@ jobs:
       - name: Inspect generated sample layouts
         shell: pwsh
         run: |
-          foreach ($view in @('visible','statement','Customers','History','File','debt')) {
+          foreach ($view in @('visible','paper','Customers','History','File','debt','Settings')) {
             $bytes = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/verification/$view.jpg"))
             for ($i=0; $i -lt $bytes.Length; $i+=3000) {
               Write-Host ("layout-"+$view+" "+$bytes.Substring($i,[Math]::Min(3000,$bytes.Length-$i)))
             }
           }
+  crash-recovery:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project StoreDebt.Probe -c Release

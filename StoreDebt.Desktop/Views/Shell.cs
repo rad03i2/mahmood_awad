@@ -36,7 +36,8 @@ public partial class Shell
         if(!preview)WindowState=WindowState.Maximized;
         root.Children.Add(Across("245 *",nav,content));
         root.Children.Add(overlay);root.Children.Add(toast);
-        Content=root;
+        root.FlowDirection=FlowDirection.RightToLeft;
+        Content=new Border{FlowDirection=FlowDirection.LeftToRight,Background=Background,Child=root};
         SizeChanged+=(_,_)=>{
             var factor=Math.Min(ActualWidth/1340,ActualHeight/728);
             factor=Math.Clamp(factor,.60,1.6);

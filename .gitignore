@@ -13,3 +13,4 @@ TestResults/
 
 verification/
 smoke-failure.txt
+*.sdbak.tmp

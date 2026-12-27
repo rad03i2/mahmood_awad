@@ -34,8 +34,9 @@ public partial class Shell
     }
     internal static BitmapSource Render(FrameworkElement item,double scale=2)
     {
-        if(!item.IsLoaded)
+        if(!item.IsLoaded && !double.IsNaN(item.Width))
         {
+            item=new Border{FlowDirection=FlowDirection.LeftToRight,Background=Brush(White),Width=item.Width,Child=item};
             item.Measure(new Size(item.Width,double.PositiveInfinity));
             item.Arrange(new Rect(item.DesiredSize));
         }
