@@ -130,9 +130,17 @@ public partial class Shell
         var history=Elements(root).OfType<MoreRows<Entry>>().Single();
         await CheckMore(history,HistoryQuery.PageSize,2*HistoryQuery.PageSize,x=>x.Id);
         for(int n=0;n<8;n++)await ClickMore(history);
-        if(history.RowCount!=250||history.Items.OfType<Entry>().Select(x=>x.Id).Distinct().Count()!=250||
-            Elements(history).OfType<Border>().Count(b=>b.ContextMenu!=null)>=100)
-            throw new InvalidOperationException("History rows should stay virtualized without duplicate entries");
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        root.UpdateLayout();
+        int distinctHistory=history.Items.OfType<Entry>().Select(x=>x.Id).Distinct().Count();
+        int realizedHistory=Enumerable.Range(0,history.Items.Count).Count(i=>history.ItemContainerGenerator.ContainerFromIndex(i)!=null);
+        if(history.RowCount!=250||distinctHistory!=250||realizedHistory>=100)
+            throw new InvalidOperationException($"History paging: rows={history.RowCount}, distinct={distinctHistory}, realized={realizedHistory}, viewport={history.Scroller?.ViewportHeight}, extent={history.Scroller?.ExtentHeight}");
+        history.Scroller!.ScrollToTop();root.UpdateLayout();
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        root.UpdateLayout();
+        if(Enumerable.Range(0,history.Items.Count).Count(i=>history.ItemContainerGenerator.ContainerFromIndex(i)!=null)>=100)
+            throw new InvalidOperationException("History did not release offscreen containers after scrolling back");
         Elements(root).OfType<TextBox>().First(t=>t.Tag as string=="بحث في الحركات أو اسم الزبون").Text="غير موجود في الاختبار";
         await WaitForViewReads();root.UpdateLayout();
         if(history.RowCount!=0||history.HasMore)throw new InvalidOperationException("History search must reset batches");

@@ -29,7 +29,7 @@ public partial class Shell
             VirtualizingPanel.SetIsVirtualizing(this,true);
             VirtualizingPanel.SetVirtualizationMode(this,VirtualizationMode.Standard);
             VirtualizingPanel.SetScrollUnit(this,ScrollUnit.Pixel);
-            VirtualizingPanel.SetCacheLength(this,new VirtualizationCacheLength(1));
+            VirtualizingPanel.SetCacheLength(this,new VirtualizationCacheLength(.5));
             VirtualizingPanel.SetCacheLengthUnit(this,VirtualizationCacheLengthUnit.Page);
             ScrollViewer.SetCanContentScroll(this,true);
             ScrollViewer.SetVerticalScrollBarVisibility(this,ScrollBarVisibility.Hidden);
