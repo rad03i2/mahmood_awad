@@ -33,23 +33,17 @@ public partial class Shell
         var speech=Card(Col(12,T("إعدادات الصوت والنطق الآلي",19,Ink,true),
             P("اختر الصوت العربي لنطق مبلغ الدين بعد تسجيله وتأكيد التسديد الكامل."),sound,
             chosen==null?null:Row(10,test,save)));
-        var search=Input("بحث عن زبون بالاسم أو الهاتف أو العنوان");
-        var people=new StackPanel();
-        void Fill()
-        {
-            people.Children.Clear();
-            Batch(people,vm.Matches().ToList(),p=>LineRow(Across("* 180 a",
-                Col(2,T(p.Name,16,Ink,true),T(p.Phone,13,Muted)),T(vm.Display(Secret.List,p.CurrentBalance),16,Red,true),
-                Btn("حذف الزبون",()=>Delete(p),Blush,Red,true))));
-        }
-        Fill();search.TextChanged+=(_,_)=>{vm.Search=search.Text;Fill();};
-        var peopleScroll=Scroll(people);peopleScroll.MaxHeight=285;
-        var manage=Card(Col(10,T("إدارة الزبائن وحذف الحسابات",19,Ink,true),
-            P("يمكن حذف الحساب بعد تسديد الدين بالكامل. ستُحذف معه جميع حركاته بعد التأكيد."),
-            Across("* 45",search,Eye(Secret.List,Fill)),peopleScroll));
+        var manage=Card(Col(10,T("الزبائن والحسابات",19,Ink,true),
+            P("افتح إدارة الزبائن للبحث عن حساب وحذفه بعد تسديد الدين بالكامل."),
+            Primary("إدارة الزبائن وحذف الحسابات",()=>Navigate(Screen.ManageCustomers))));
         var local=P("");var ext=P("");var cloud=P("");
+        bool readingStatus=false;
         async void SummaryText()
         {
+            if(readingStatus)return;
+            readingStatus=true;
+            try
+            {
             var statuses=await Task.Run(()=>{
                 string Info(string? file)
                 {
@@ -68,6 +62,9 @@ public partial class Shell
                     worker.DriveStatus+"\n"+Info(worker.Cloud)};
             });
             local.Text=statuses[0];ext.Text=statuses[1];cloud.Text=statuses[2];
+            }
+            catch(Exception e){BackupWorker.Log(ledger.Root,"backup-status",e);local.Text="تعذّر قراءة حالة النسخ.";} 
+            finally{readingStatus=false;}
         }
         void Changed()=>Dispatcher.BeginInvoke(new Action(SummaryText));
         local.Loaded+=(_,_)=>{worker.Updated+=Changed;SummaryText();};
@@ -96,6 +93,19 @@ public partial class Shell
             speech,manage,backup,external,drive,Card(Col(10,T("معلومات النظام",18,Ink,true),
             T("دفتر ديون المحل    ·    الإصدار "+Fmt.Version+"    ·    SQLite محلية تعمل بدون إنترنت"),
             Primary("البحث عن تحديث البرنامج",CheckForUpdates),P(ledger.FilePath)))));
+    }
+    FrameworkElement ManageCustomers()
+    {
+        var search=Input("بحث عن زبون بالاسم أو الهاتف أو العنوان",vm.Search);
+        var count=T("",15,Green,true);
+        var list=new PagedRows<Customer>(p=>LineRow(Across("* 180 a",
+            Col(2,T(p.Name,16,Ink,true),T(p.Phone,13,Muted)),T(vm.Display(Secret.List,p.CurrentBalance),16,Red,true),
+            Btn("حذف الزبون",()=>Delete(p),Blush,Red,true))),"لا يوجد زبائن مطابقون");
+        void Fill(){var people=vm.Matches().ToList();count.Text=Num(people.Count)+" زبون";list.Reset(people);}
+        Debounce(search,()=>{vm.Search=search.Text;Fill();});Fill();
+        return Down("a 15 a 14 *",Header("إدارة الزبائن وحذف الحسابات","الحذف متاح بعد تصفير الدين ويشمل الحركات المرتبطة به.",
+            Btn("رجوع للإعدادات",()=>Navigate(Screen.Settings)),false),new Border(),
+            Across("* 45 a",search,Eye(Secret.List,list.Repaint),Card(count,10,Mint,10,false)),new Border(),Card(list.View,10));
     }
     static string? FindDrive()
     {

@@ -1,11 +1,10 @@
 namespace StoreDebt;
 public partial class Shell
 {
-    FrameworkElement Paper(Customer p)
+    FrameworkElement Paper(Customer p,CycleData cycle)
     {
-        using var db=ledger.Open();
-        var entries=MainViewModel.Active(db,p.Id);
-        int shown=entries.Count<=12?entries.Count:6;
+        var entries=cycle.Rows;
+        int shown=entries.Count;
         const string cols="77 151 * 105 104";
         var table=Col(0);
         table.Children.Add(Card(Across(cols,new[]{"النوع","التاريخ والوقت","التفاصيل","المبلغ","الدين بعدها"}
@@ -18,8 +17,8 @@ public partial class Shell
             table.Children.Add(LineRow(Across(cols,T(row.Label,13,color,true),T(Stamp(row.CreatedAt),12),
                 detail,T(row.Signed,13,color,true),T(Money(row.BalanceAfter),12)),9,9));
         }
-        string label=shown==0?"لا يوجد دين قائم":shown==entries.Count?"الحركات الفعّالة في تكوين الدين الحالي":
-            $"آخر {shown} حركات من أصل {Num(entries.Count)} حركة في الدورة الحالية";
+        string label=shown==0?"لا يوجد دين قائم":shown==cycle.Total?"الحركات الفعّالة في تكوين الدين الحالي":
+            $"آخر {shown} حركات من أصل {Num(cycle.Total)} حركة في الدورة الحالية";
         var sheet=Card(Col(16,Across("* a",Col(1,T("كشف حساب",25,Green,true),
             T("سجل العمليات المالية  ·  دفتر ديون المحل",13,Muted)),Pic("logo",152)),
             Card(Across("* *",Col(3,T("اسم الزبون",13,Muted),T(p.Name,16,Ink,true),T("تاريخ الكشف  ·  "+Today,13)),
@@ -48,15 +47,25 @@ public partial class Shell
             ctx.DrawRectangle(new VisualBrush(item){Stretch=Stretch.Fill},null,new Rect(0,0,item.ActualWidth,item.ActualHeight));
         bmp.Render(drawing);bmp.Freeze();return bmp;
     }
-    void Statement(Customer p)
+    void Statement(Customer p)=>TrackView(StatementAsync(p));
+    async Task StatementAsync(Customer p)
     {
-        var scroll=Scroll(Paper(p));
+        using var source=new CancellationTokenSource();
+        void Cancel(){source.Cancel();CloseModal();}
+        Modal(Col(16,T("جارٍ إعداد كشف الحساب…",19,Ink,true),Btn("إلغاء",Cancel)),450,close:Cancel);
+        var pending=overlay.Children[0];
+        CycleData cycle;
+        try{cycle=await ReadView(()=>{using var db=ledger.Open();return HistoryQuery.Cycle(db,p.Id);},source.Token);}
+        catch(OperationCanceledException){return;}
+        catch(Exception e){BackupWorker.Log(ledger.Root,"statement",e);if(overlay.Children.Contains(pending)){CloseModal();Notice("تعذّر إعداد كشف الحساب.",true);}return;}
+        if(!overlay.Children.Contains(pending))return;
+        var scroll=Scroll(Paper(p,cycle));
         var close=Btn("✕",CloseModal,Soft,Ink,true);close.Width=40;close.Height=40;
         var share=Primary("مشاركة كشف الحساب عبر واتساب",async ()=>{
             try
             {
                 var number=PhoneNumber(p.Phone);
-                var receipt=Render(Paper(p));
+                var receipt=Render(Paper(p,cycle));
                 bool attached=await WhatsApp.Prepare(number,Caption(p.CurrentBalance),receipt);
                 if(!attached)Notice("الصورة جاهزة في الحافظة. راجع المحادثة والصقها باستخدام Ctrl + V.",true);
             }

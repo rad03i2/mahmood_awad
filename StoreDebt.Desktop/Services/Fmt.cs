@@ -4,9 +4,24 @@ public static class Fmt
 {
     public static readonly CultureInfo English=CultureInfo.InvariantCulture;
     public static string Version => typeof(Fmt).Assembly.GetName().Version!.ToString(3);
-    public static string Digits(string? value) => string.Concat((value??"").Select(c =>
-        c is >= '\u0660' and <= '\u0669' ? (char)(c-'\u0660'+'0') :
-        c is >= '\u06f0' and <= '\u06f9' ? (char)(c-'\u06f0'+'0') : c));
+    public static string Digits(string? value)
+    {
+        if(string.IsNullOrEmpty(value))return "";
+        for(int i=0;i<value.Length;i++)
+        {
+            char ch=value[i];
+            if(ch is not (>= '\u0660' and <= '\u0669') and not (>= '\u06f0' and <= '\u06f9'))continue;
+            return string.Create(value.Length,value,(target,source)=>{
+                for(int n=0;n<source.Length;n++)
+                {
+                    char c=source[n];
+                    target[n]=c is >= '\u0660' and <= '\u0669'?(char)(c-'\u0660'+'0'):
+                        c is >= '\u06f0' and <= '\u06f9'?(char)(c-'\u06f0'+'0'):c;
+                }
+            });
+        }
+        return value;
+    }
     public static string Num(long n)=>n.ToString("N0",English);
     public static string Money(long n)=>Num(n)+" د.ع";
     public static string Day(DateTime d)=>d.ToString("dd/MM/yyyy",English);

@@ -7,9 +7,10 @@ public partial class App : Application
     Voice? voice;
     string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"StoreDebt.Desktop");
     bool smoke;
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ShutdownMode=ShutdownMode.OnExplicitShutdown;
         CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-GB");
         smoke=e.Args is ["--smoke"];
         if(smoke)root=Directory.CreateTempSubdirectory("StoreDebt-Verify-").FullName;
@@ -23,15 +24,22 @@ public partial class App : Application
         };
         try
         {
-            var ledger=new Ledger(root);
+            var startup=await Task.Run(()=>{
+                var book=new Ledger(root);
+                var initial=new MainViewModel(book).ReadDashboard();
+                UiSounds.Initialize();
+                return (Book:book,Initial:initial);
+            });
+            var ledger=startup.Book;
             worker=new BackupWorker(ledger,smoke?null:@"D:\");
             voice=new Voice(worker.Prefs.Voice);
-            var window=new Shell(ledger,worker,voice,smoke);
+            var window=new Shell(ledger,worker,voice,smoke,startup.Initial);
             MainWindow=window;
             window.Show();
+            ShutdownMode=ShutdownMode.OnMainWindowClose;
             worker.Queue();
-            if(smoke)Dispatcher.InvokeAsync(()=>{
-                try{window.VerifyViews();Shutdown(0);}
+            if(smoke)Dispatcher.InvokeAsync(async ()=>{
+                try{await window.VerifyViews();Shutdown(0);}
                 catch(Exception ex){Fail(ex);}
             },System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
@@ -46,7 +54,7 @@ public partial class App : Application
     }
     protected override void OnExit(ExitEventArgs e)
     {
-        worker?.Dispose();voice?.Dispose();mutex?.Dispose();
+        worker?.Dispose();voice?.Dispose();UiSounds.Dispose();mutex?.Dispose();
         if(smoke)try{Directory.Delete(root,true);}catch(IOException){}
         base.OnExit(e);
     }

@@ -13,7 +13,7 @@ public partial class Shell
             var n=name.Text;var ph=phone.Text;var where=address.Text;
             long id=0;
             Save(()=>id=ledger.SaveCustomer(p?.Id??0,n,ph,where,prior),()=>{
-                if(p==null){vm.Go(Screen.Home,id);vm.Select(id);}
+                if(p==null){UiSounds.Play(Effect.CustomerAdded);vm.Go(Screen.Home,id);vm.Select(id);}
             });
         });
         void Validate()=>submit.IsEnabled=!string.IsNullOrWhiteSpace(name.Text) && Parse(previous.Text,out _);
@@ -47,7 +47,7 @@ public partial class Shell
     void Transaction(Customer p,Kind kind,Entry? edit=null)
     {
         bool pay=kind==Kind.Payment;
-        if(pay && p.CurrentBalance==0 && edit==null){Notice("لا يوجد دين مستحق على هذا الزبون.");return;}
+        if(pay && p.CurrentBalance==0 && edit==null){Notice("لا يوجد دين مستحق على هذا الزبون.",true);return;}
         var amount=Input("أدخل المبلغ",edit!=null?Num(edit.Amount):"",26);
         amount.FontSize=23;amount.Height=56;amount.FontWeight=FontWeights.SemiBold;
         amount.TextAlignment=TextAlignment.Center;

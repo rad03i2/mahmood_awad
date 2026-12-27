@@ -10,11 +10,12 @@
     <AssemblyTitle>StoreDebt Desktop</AssemblyTitle>
     <Product>دفتر ديون المحل</Product>
     <Company>Radwan Abd alhady Ahmed</Company>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets/*.png"/>
+    <EmbeddedResource Include="Assets/Sounds/*.wav" LogicalName="StoreDebt.Sound.%(Filename)%(Extension)"/>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.10"/>
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.2"/>
     <PackageReference Include="SourceGear.sqlite3" Version="3.*"/>

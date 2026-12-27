@@ -5,10 +5,12 @@ public partial class Shell : Window
 {
     const string Ink="#0B182B", Muted="#394D54", Green="#006C43", Mint="#D5F7E8", White="#FFFFFF",
         Red="#CE142B", Blush="#FFE3E6", Line="#CFDED9", Clear="Transparent", Soft="#ECF4F1";
+    static readonly Dictionary<string,SolidColorBrush> brushes=new(StringComparer.OrdinalIgnoreCase);
     static SolidColorBrush Brush(string hex)
     {
+        if(brushes.TryGetValue(hex,out var cached))return cached;
         var b=(SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        b.Freeze();return b;
+        b.Freeze();return brushes[hex]=b;
     }
     static TextBlock T(string? text,double size=15,string color=Ink,bool bold=false,bool center=false) =>
         new(){Text=Digits(text),FontSize=size,Foreground=Brush(color),
@@ -94,7 +96,7 @@ public partial class Shell : Window
     {
         var b=new Button{Content=content,Background=Brush(bg),Foreground=Brush(fg),HorizontalContentAlignment=HorizontalAlignment.Center};
         if(compact){b.Padding=new Thickness(11,5,11,5);b.MinHeight=36;b.FontSize=14;}
-        b.Click+=(_,e)=>{e.Handled=true;click();};
+        b.Click+=(_,e)=>{e.Handled=true;UiSounds.Play(Effect.Touch);click();};
         return b;
     }
     static Button Primary(object label,Action click)=>Btn(label,click,Green,White);
@@ -118,7 +120,7 @@ public partial class Shell : Window
         foreach(var opt in options)
         {
             var m=new MenuItem{Header=opt.name,Padding=new Thickness(13,9,13,9),Foreground=Brush(opt.name.StartsWith("حذف")?Red:Ink)};
-            m.Click+=(_,_)=>opt.action();menu.Items.Add(m);
+            m.Click+=(_,_)=>{UiSounds.Play(Effect.Touch);opt.action();};menu.Items.Add(m);
         }
         host.ContextMenu=menu;
         host.ContextMenuOpening+=(_,e)=>{if(Touch.Recent)e.Handled=true;};

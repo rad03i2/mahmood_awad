@@ -10,7 +10,7 @@ public partial class Shell
         var confirm=new CheckBox{Content="أفهم أن البيانات الحالية ستُستبدل، وستُحفظ نسخة أمان قبل الاستعادة.",
             FontSize=15,VerticalAlignment=VerticalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};
         string? file=null;
-        Snapshot? selected=null;
+        VerifiedSnapshot? selected=null;
         Summary? current=null;
         var apply=Primary("استعادة النسخة",()=>{
             if(file==null||selected==null||current==null||confirm.IsChecked!=true)return;
@@ -19,8 +19,8 @@ public partial class Shell
             preview.Child=T("جارٍ التحقق وحفظ نسخة الأمان واستعادة الحسابات…",16,Green,true,true);
             confirm.IsChecked=false;
             _=Run(()=>archive.Restore(source,hash,before),()=>{
-                worker.MarkRestored(hash);CloseModal();vm.Go(Screen.Home);Refresh();Notice("تمت الاستعادة والتحقق من الحسابات");
-            });
+                worker.MarkRestored(hash);CloseModal();vm.Go(Screen.Home);Draw();Notice("تمت الاستعادة والتحقق من الحسابات");
+            },refresh:true);
         });
         apply.IsEnabled=false;
         confirm.Checked+=(_,_)=>apply.IsEnabled=selected!=null;
@@ -38,7 +38,7 @@ public partial class Shell
                 current=new Summary(db.Customers.Count(),db.Transactions.Count(),
                     db.Transactions.Where(x=>x.Type==Kind.Debt).Sum(x=>x.Amount),
                     db.Transactions.Where(x=>x.Type==Kind.Payment).Sum(x=>x.Amount),db.Metadata.Single().DataRevision);
-                try{selected=archive.Inspect(path);}catch(Exception e){BackupWorker.Log(ledger.Root,"preview",e);}
+                try{selected=archive.Preview(path);}catch(Exception e){BackupWorker.Log(ledger.Root,"preview",e);}
             },()=>{
                 if(selected==null||current==null)
                 {

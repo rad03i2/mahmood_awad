@@ -1,11 +1,10 @@
 using System.Speech.Synthesis;
-using System.Media;
 namespace StoreDebt;
 
 public sealed class Voice : IDisposable
 {
     SpeechSynthesizer? speech;
-    readonly SoundPlayer chime=new();
+    int notificationId;
     public VoiceInfo[] Voices {get;private set;}=[];
     public string? Selected {get;private set;}
     public Voice(string? selected)
@@ -38,35 +37,21 @@ public sealed class Voice : IDisposable
         speech?.SelectVoice(Selected);
         speech?.SpeakAsync(text);
     }
-    public void Notify(string name,Kind type,long amount,long remaining)
+    public async void Notify(string name,Kind type,long amount,long remaining)
     {
+        int current=++notificationId;
+        UiSounds.Play(Effect.Payment);
         try
         {
+            speech?.SpeakAsyncCancelAll();
+            if(type==Kind.Payment&&remaining!=0)return;
+            await Task.Delay(UiSounds.Duration(Effect.Payment));
+            if(current!=notificationId)return;
             if(type==Kind.Debt)Say("تم تسجيل دين بمبلغ "+Words(amount));
-            else if(remaining==0)Say($"تَمَّ تَسْدِيدُ كَافَّةِ دُيُونِ {name} بِالْكَامِلِ.");
-            else
-            {
-                chime.Stop();chime.Stream=Coin();chime.Play();
-            }
+            else Say($"تَمَّ تَسْدِيدُ كَافَّةِ دُيُونِ {name} بِالْكَامِلِ.");
         }
         catch(InvalidOperationException){}
         catch(System.Runtime.InteropServices.COMException){}
     }
-    static MemoryStream Coin()
-    {
-        // A short decaying metallic click, generated locally.
-        var s=new MemoryStream();
-        using var w=new BinaryWriter(s,System.Text.Encoding.ASCII,true);
-        const int hz=22050,count=9800;
-        w.Write("RIFF"u8);w.Write(36+2*count);w.Write("WAVEfmt "u8);w.Write(16);
-        w.Write((short)1);w.Write((short)1);w.Write(hz);w.Write(2*hz);w.Write((short)2);w.Write((short)16);
-        w.Write("data"u8);w.Write(count*2);
-        for(int i=0;i<count;i++)
-        {
-            double t=(double)i/hz;
-            w.Write((short)(5200*Math.Exp(-14*t)*(Math.Sin(8530*t)+.55*Math.Sin(14630*t)+.3*Math.Sin(21170*t))));
-        }
-        s.Position=0;return s;
-    }
-    public void Dispose(){chime.Dispose();speech?.Dispose();}
+    public void Dispose(){notificationId++;speech?.Dispose();speech=null;}
 }

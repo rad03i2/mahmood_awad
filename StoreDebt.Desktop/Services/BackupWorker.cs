@@ -24,7 +24,9 @@ public sealed class BackupWorker : IDisposable
     public event Action? Updated;
     readonly SemaphoreSlim local=new(1,1),external=new(1,1),cloud=new(1,1);
     readonly System.Threading.Timer retry;
-    CancellationTokenSource? debounce;
+    readonly object queueGate=new();
+    readonly CancellationTokenSource shutdown=new();
+    bool pending,scheduled;
     volatile bool stopped;
     public BackupWorker(Ledger ledger,string? externalRoot)
     {
@@ -46,17 +48,43 @@ public sealed class BackupWorker : IDisposable
     }
     public void Queue()
     {
-        if(stopped)return;
-        var next=new CancellationTokenSource();
-        Interlocked.Exchange(ref debounce,next)?.Cancel();
-        _=Task.Run(async ()=>{
-            try
+        lock(queueGate)
+        {
+            if(stopped)return;
+            pending=true;
+            if(scheduled)return;
+            scheduled=true;
+        }
+        _=Task.Run(Drain);
+    }
+    async Task Drain()
+    {
+        // One scheduled worker, a bounded coalescing interval, no cancel/restart of
+        // ZIP compression on every click. The live SQLite commit is already durable.
+        try
+        {
+            while(true)
             {
-                await Task.Delay(200,next.Token);
-                await Sync(false,next.Token);
+                await Task.Delay(TimeSpan.FromSeconds(3),shutdown.Token);
+                lock(queueGate)
+                {
+                    if(stopped){scheduled=false;return;}
+                    pending=false;
+                }
+                await Sync(false,shutdown.Token);
+                lock(queueGate)
+                {
+                    if(!pending){scheduled=false;return;}
+                }
             }
-            catch(OperationCanceledException){}
-        });
+        }
+        catch(OperationCanceledException){lock(queueGate)scheduled=false;}
+        catch(Exception e)
+        {
+            Log(book.Root,"backup-queue",e);
+            bool again;lock(queueGate){scheduled=false;again=pending&&!stopped;}
+            if(again)Queue();
+        }
     }
     public async Task Sync(bool manual=true,CancellationToken token=default)
     {
@@ -73,9 +101,12 @@ public sealed class BackupWorker : IDisposable
             Log(book.Root,"local",ex);return;
         }
         finally{local.Release();Updated?.Invoke();}
-        var ext=Mirror(false,token);
-        if(!manual)await Task.Delay(2800,token);
-        await Task.WhenAll(ext,Mirror(true,token));
+        async Task CloudLater()
+        {
+            if(!manual)await Task.Delay(2800,token);
+            await Mirror(true,token);
+        }
+        await Task.WhenAll(Mirror(false,token),CloudLater());
     }
     async Task Mirror(bool drive,CancellationToken token)
     {
@@ -88,18 +119,8 @@ public sealed class BackupWorker : IDisposable
             if(file==null || root==null)return;
             string status=await Task.Run(()=>{
                 if(!Directory.Exists(root))return drive?"Google Drive غير متاح حاليًا":"القرص D غير متاح حاليًا";
-                string source=book.Archive.Latest;
-                if(File.Exists(file))
-                {
-                    if(Snapshot.Hash(file)==Snapshot.Hash(source))return "محدّثة";
-                    var there=book.Archive.Inspect(file).Info;
-                    var here=book.Archive.Inspect(source).Info;
-                    if((there.Origin!=here.Origin && there.SHA256!=Prefs.RestoredHash) || there.DataRevision>=here.DataRevision)
-                        return "توجد نسخة مختلفة. عاينها قبل اختيار مجلد جديد.";
-                }
                 token.ThrowIfCancellationRequested();
-                Archive.Copy(source,file);
-                return "محدّثة";
+                return book.Archive.MirrorTo(file,Prefs.RestoredHash);
             });
             if(drive)DriveStatus=status;else ExternalStatus=status;
         }
@@ -124,8 +145,9 @@ public sealed class BackupWorker : IDisposable
     }
     public void Dispose()
     {
-        if(stopped)return;
-        stopped=true;retry.Dispose();debounce?.Cancel();book.Committed-=Queue;
-        Task.Run(()=>Sync()).Wait(TimeSpan.FromSeconds(5));
+        lock(queueGate){if(stopped)return;stopped=true;}
+        retry.Dispose();shutdown.Cancel();book.Committed-=Queue;
+        try{Task.Run(()=>Sync()).Wait(TimeSpan.FromSeconds(5));}
+        catch(Exception e){Log(book.Root,"backup-exit",e);}
     }
 }

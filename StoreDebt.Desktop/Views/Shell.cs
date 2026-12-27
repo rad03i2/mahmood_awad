@@ -14,11 +14,14 @@ public partial class Shell
         HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
         Padding=new Thickness(22,12,22,12),Margin=new Thickness(0,0,0,22),IsHitTestVisible=false};
     bool busy;
-    bool fullscreen;
+    Screen? navPage;
+    bool backupErrorShown;
+    readonly SemaphoreSlim viewReadSlots=new(2,2);
+    readonly HashSet<Task> viewReads=[];
     int toastNo;
     Action? cancel;
 
-    public Shell(Ledger ledger, BackupWorker worker,Voice voice,bool preview=false)
+    public Shell(Ledger ledger, BackupWorker worker,Voice voice,bool preview=false,DashboardData? initial=null)
     {
         this.ledger=ledger;this.worker=worker;this.voice=voice;
         DataContext=vm=new(ledger);
@@ -34,7 +37,8 @@ public partial class Shell
         Background=Brush("#F4F9F7");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Width=1366;Height=768;MinWidth=850;MinHeight=520;
-        if(!preview)SetFullscreen(true);
+        WindowStyle=WindowStyle.SingleBorderWindow;ResizeMode=ResizeMode.CanResize;
+        if(!preview)WindowState=WindowState.Maximized;
         root.Children.Add(Across("245 *",nav,content));
         root.Children.Add(overlay);root.Children.Add(toast);
         root.FlowDirection=FlowDirection.RightToLeft;
@@ -45,10 +49,6 @@ public partial class Shell
             root.LayoutTransform=new ScaleTransform(factor,factor);
         };
         PreviewKeyDown+=(_,e)=>{
-            if(e.Key==Key.F11 && !busy)
-            {
-                SetFullscreen(!fullscreen);nav.Child=Sidebar();e.Handled=true;return;
-            }
             if(e.Key==Key.Escape && !busy)
             {
                 if(overlay.IsVisible)(cancel??CloseModal)();
@@ -64,34 +64,55 @@ public partial class Shell
             loaded=DateTime.Today;Refresh();
         };
         worker.Updated+=()=>{
-            if(worker.HasError && !Dispatcher.HasShutdownStarted)
-                Dispatcher.InvokeAsync(()=>Notice(worker.LocalStatus,true));
+            if(!Dispatcher.HasShutdownStarted)
+                Dispatcher.InvokeAsync(()=>{
+                    if(worker.HasError&&!backupErrorShown)Notice(worker.LocalStatus,true);
+                    backupErrorShown=worker.HasError;
+                });
         };
-        vm.Refresh();Draw();
+        vm.Apply(initial??vm.ReadDashboard());Draw();
     }
-    void SetFullscreen(bool value)
+    async Task<T> ReadView<T>(Func<T> read,CancellationToken token)
     {
-        fullscreen=value;
-        WindowState=WindowState.Normal;
-        WindowStyle=value?WindowStyle.None:WindowStyle.SingleBorderWindow;
-        ResizeMode=value?ResizeMode.NoResize:ResizeMode.CanResize;
-        WindowState=value?WindowState.Maximized:WindowState.Normal;
+        await viewReadSlots.WaitAsync(token);
+        try{return await Task.Run(read,token);}
+        finally{viewReadSlots.Release();}
+    }
+    async void TrackView(Task read)
+    {
+        viewReads.Add(read);
+        try{await read;}
+        catch(OperationCanceledException){}
+        catch(Exception e){BackupWorker.Log(ledger.Root,"view",e);}
+        finally{viewReads.Remove(read);}
+    }
+    async Task WaitForViewReads()
+    {
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);
+        while(viewReads.Any(t=>!t.IsCompleted))await Task.WhenAll(viewReads.Where(t=>!t.IsCompleted).ToArray());
     }
     void Navigate(Screen page,long? id=null)
     {
+        if(page!=vm.Page)UiSounds.Play(Effect.Open);
         vm.Go(page,id);Draw();
     }
-    void Refresh(){vm.Refresh(); Draw();}
+    void Refresh()=>_=RefreshAsync();
+    async Task RefreshAsync()
+    {
+        if(busy)return;
+        await Run(()=>{},Draw,refresh:true);
+    }
     void Draw()
     {
-        nav.Child=Sidebar();
+        if(navPage!=vm.Page){nav.Child=Sidebar();navPage=vm.Page;}
         content.Child=Pad(vm.Page switch{
             Screen.Home=>Home(),Screen.Customers=>DirectoryPage(),Screen.File=>Profile(),
-            Screen.History=>HistoryPage(),_=>Settings()
+            Screen.History=>HistoryPage(),Screen.ManageCustomers=>ManageCustomers(),_=>Settings()
         },24,20);
     }
     void Notice(string text,bool error=false)
     {
+        if(error)UiSounds.Play(Effect.Failure);
         var current=++toastNo;
         toast.Background=Brush(error?"#B20D21":Green);
         toast.Child=P(text,White,15,true);toast.MaxWidth=760;
@@ -123,24 +144,43 @@ public partial class Shell
         Modal(Col(22,T(title,21,Ink,true),P(message,Ink,16),Across("* 12 *",
             Btn(ok,confirm,danger?Red:Green,White),new Border(),no)),490,no,back);
     }
-    async Task Run(Action work,Action done)
+    async Task Run(Action work,Action done,bool refresh=false)
     {
         if(busy)return;
         busy=true;root.IsEnabled=false;
-        try{await Task.Run(work);}
+        int workToast=++toastNo;
+        toast.Background=Brush(Green);toast.Child=P("جارٍ تنفيذ العملية والتحقق من البيانات…",White,15,true);
+        toast.Visibility=Visibility.Visible;
+        try
+        {
+            await Task.Run(work);
+            if(refresh)
+            {
+                try{vm.Apply(await Task.Run(vm.ReadDashboard));}
+                catch(Exception e)
+                {
+                    BackupWorker.Log(ledger.Root,"refresh",e);
+                    CloseModal();
+                    Modal(Col(16,T("تعذّر تحميل العرض",20,Ink,true),
+                        P("إن كانت عملية حفظ قد اكتملت، فقد بقيت محفوظة. أعد تحميل البيانات قبل إجراء عملية أخرى."),
+                        Primary("إعادة تحميل العرض",()=>{CloseModal();Refresh();})),510,close:()=>{});
+                    Notice("تعذّر قراءة البيانات المحدثة.",true);return;
+                }
+            }
+        }
         catch(Exception e){Notice(e is ArgumentException or InvalidOperationException or InvalidDataException?
             e.Message:"تعذّر إكمال العملية. افحص مساحة التخزين وصلاحيات المجلد.",true);return;}
-        finally{root.IsEnabled=true;busy=false;}
+        finally{root.IsEnabled=true;busy=false;if(toastNo==workToast)toast.Visibility=Visibility.Collapsed;}
         done();
     }
     void Save(Action work,Action? done=null)=>_=Run(work,()=>{
-        CloseModal();vm.Refresh();done?.Invoke();Draw();Notice("تم الحفظ بنجاح");
-    });
+        CloseModal();done?.Invoke();Draw();Notice("تم الحفظ بنجاح");
+    },refresh:true);
     FrameworkElement Sidebar()
     {
         FrameworkElement Link(Screen page,string glyph,string name)
         {
-            bool active=page==vm.Page || page==Screen.Customers && vm.Page==Screen.File;
+            bool active=page==vm.Page || page==Screen.Customers && vm.Page==Screen.File || page==Screen.Settings&&vm.Page==Screen.ManageCustomers;
             var b=Btn(Row(16,Glyph(glyph,19,active?"#63FDC2":"#D8F8EA"),T(name,17,White,active)),
                 ()=>Navigate(page),Clear,White);
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
@@ -154,9 +194,7 @@ public partial class Shell
         website.MinHeight=24;website.Padding=new Thickness(4);website.FontSize=12;
         var info=Card(Col(3,T("الإصدار "+Fmt.Version,12,White,true,true),
             T("إدارة ديون وحسابات الزبائن",12,"#DCF7EB",false,true),
-            T("رضوان عبدالهادي",12,White,false,true),website,
-            Row(5,Btn(fullscreen?"نافذة (F11)":"ملء الشاشة (F11)",()=>{SetFullscreen(!fullscreen);nav.Child=Sidebar();},Clear,White,true),
-                Btn("خروج",Close,Clear,White,true))),11,"#003325",14,false);
+            T("رضوان عبدالهادي",12,White,false,true),website),11,"#003325",14,false);
         var block=Pad(Down("a 34 a * a",Col(14,brand,new Border{Height=1,Background=Brush("#217154")}),new Border(),
             Col(6,Link(Screen.Home,"\uE80F","الرئيسية"),Link(Screen.Customers,"\uE716","الزبائن"),
             Link(Screen.History,"\uE81C","سجل الحركات"),Link(Screen.Settings,"\uE713","الإعدادات"),
