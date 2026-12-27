@@ -1,3 +1,4 @@
+using System.IO;
 using Xunit;
 using Microsoft.EntityFrameworkCore;
 using System.IO.Compression;
