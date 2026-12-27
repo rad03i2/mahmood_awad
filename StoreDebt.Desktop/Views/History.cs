@@ -18,8 +18,9 @@ public partial class Shell
         HistoryCursor? cursor=null,next=null;
         CancellationTokenSource? request=null;
         bool loading=false;
-        Button previous=Btn("السابق",()=>{if(!loading&&previousCursors.Count>0){cursor=previousCursors.Pop();Start(false);}},compact:true);
-        Button following=Btn("التالي",()=>{if(!loading&&next!=null){previousCursors.Push(cursor);cursor=next;Start(false);}},compact:true);
+        Button previous=null!,following=null!;
+        previous=Btn("السابق",()=>{if(!loading&&previousCursors.Count>0){cursor=previousCursors.Pop();Start(false);}},compact:true);
+        following=Btn("التالي",()=>{if(!loading&&next!=null){previousCursors.Push(cursor);cursor=next;Start(false);}},compact:true);
         var footer=Row(8,previous,pageLabel,following);
         footer.HorizontalAlignment=HorizontalAlignment.Center;footer.Margin=new Thickness(0,8,0,0);
         void Start(bool reset,int delay=0)

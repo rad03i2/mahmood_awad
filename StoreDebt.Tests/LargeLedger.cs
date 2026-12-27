@@ -110,12 +110,12 @@ public sealed class LargeLedger(ITestOutputHelper output):IDisposable
         Assert.Equal(1000,check.Transactions.Single(x=>x.Id==1).Amount);
     }
     [Theory]
-    [InlineData(Effect.Touch,9128)]
-    [InlineData(Effect.Open,14924)]
-    [InlineData(Effect.CustomerAdded,93800)]
-    [InlineData(Effect.Payment,77042)]
-    [InlineData(Effect.Failure,53028)]
-    public void OriginalWavResourceEmbedded(Effect effect,int size)
+    [InlineData(SoundEffect.Touch,9128)]
+    [InlineData(SoundEffect.Open,14924)]
+    [InlineData(SoundEffect.CustomerAdded,93800)]
+    [InlineData(SoundEffect.Payment,77042)]
+    [InlineData(SoundEffect.Failure,53028)]
+    public void OriginalWavResourceEmbedded(SoundEffect effect,int size)
     {
         using var stream=UiSounds.OpenAsset(effect);
         Assert.Equal(size,stream.Length);

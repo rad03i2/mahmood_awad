@@ -13,7 +13,7 @@ public partial class Shell
             var n=name.Text;var ph=phone.Text;var where=address.Text;
             long id=0;
             Save(()=>id=ledger.SaveCustomer(p?.Id??0,n,ph,where,prior),()=>{
-                if(p==null){UiSounds.Play(Effect.CustomerAdded);vm.Go(Screen.Home,id);vm.Select(id);}
+                if(p==null){UiSounds.Play(SoundEffect.CustomerAdded);vm.Go(Screen.Home,id);vm.Select(id);}
             });
         });
         void Validate()=>submit.IsEnabled=!string.IsNullOrWhiteSpace(name.Text) && Parse(previous.Text,out _);

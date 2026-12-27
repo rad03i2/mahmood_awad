@@ -3,29 +3,29 @@ using System.Reflection;
 
 namespace StoreDebt;
 
-public enum Effect { Touch, Open, CustomerAdded, Payment, Failure }
+public enum SoundEffect { Touch, Open, CustomerAdded, Payment, Failure }
 
 public static class UiSounds
 {
     static readonly object gate=new();
-    static readonly Dictionary<Effect,(SoundPlayer Player,Stream Stream,int Duration)> players=[];
+    static readonly Dictionary<SoundEffect,(SoundPlayer Player,Stream Stream,int Duration)> players=[];
     static long priorityUntil,lastTap;
-    public static string AssetName(Effect effect)=>effect switch
+    public static string AssetName(SoundEffect effect)=>effect switch
     {
-        Effect.Touch=>"touch.wav",Effect.Open=>"open.wav",Effect.CustomerAdded=>"subscriber_added.wav",
-        Effect.Payment=>"payment_success.wav",_=>"payment_failed.wav"
+        SoundEffect.Touch=>"touch.wav",SoundEffect.Open=>"open.wav",SoundEffect.CustomerAdded=>"subscriber_added.wav",
+        SoundEffect.Payment=>"payment_success.wav",_=>"payment_failed.wav"
     };
-    public static int Duration(Effect effect)=>effect switch
+    public static int Duration(SoundEffect effect)=>effect switch
     {
-        Effect.Touch=>103,Effect.Open=>155,Effect.CustomerAdded=>1063,Effect.Payment=>874,_=>601
+        SoundEffect.Touch=>103,SoundEffect.Open=>155,SoundEffect.CustomerAdded=>1063,SoundEffect.Payment=>874,_=>601
     };
-    public static Stream OpenAsset(Effect effect)=>typeof(UiSounds).Assembly.GetManifestResourceStream("StoreDebt.Sound."+AssetName(effect))
+    public static Stream OpenAsset(SoundEffect effect)=>typeof(UiSounds).Assembly.GetManifestResourceStream("StoreDebt.Sound."+AssetName(effect))
         ??throw new InvalidDataException("Missing embedded sound: "+AssetName(effect));
     public static void Initialize()
     {
         lock(gate)
         {
-            foreach(var effect in Enum.GetValues<Effect>())
+            foreach(var effect in Enum.GetValues<SoundEffect>())
             {
                 if(players.ContainsKey(effect))continue;
                 Stream? stream=null;SoundPlayer? player=null;
@@ -38,16 +38,16 @@ public static class UiSounds
             }
         }
     }
-    public static void Play(Effect effect)
+    public static void Play(SoundEffect effect)
     {
         lock(gate)
         {
             if(!players.TryGetValue(effect,out var sound))return;
             long now=Environment.TickCount64;
-            bool navigation=effect is Effect.Touch or Effect.Open;
+            bool navigation=effect is SoundEffect.Touch or SoundEffect.Open;
             if(navigation&&now<priorityUntil)return;
-            if(effect==Effect.Touch&&now-lastTap<45)return;
-            if(effect==Effect.Touch)lastTap=now;
+            if(effect==SoundEffect.Touch&&now-lastTap<45)return;
+            if(effect==SoundEffect.Touch)lastTap=now;
             if(!navigation)priorityUntil=now+sound.Duration;
             try{sound.Player.Play();}catch{ /* Audio availability must never prevent a ledger action. */ }
         }

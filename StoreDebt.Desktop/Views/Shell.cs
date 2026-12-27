@@ -93,7 +93,7 @@ public partial class Shell
     }
     void Navigate(Screen page,long? id=null)
     {
-        if(page!=vm.Page)UiSounds.Play(Effect.Open);
+        if(page!=vm.Page)UiSounds.Play(SoundEffect.Open);
         vm.Go(page,id);Draw();
     }
     void Refresh()=>_=RefreshAsync();
@@ -112,7 +112,7 @@ public partial class Shell
     }
     void Notice(string text,bool error=false)
     {
-        if(error)UiSounds.Play(Effect.Failure);
+        if(error)UiSounds.Play(SoundEffect.Failure);
         var current=++toastNo;
         toast.Background=Brush(error?"#B20D21":Green);
         toast.Child=P(text,White,15,true);toast.MaxWidth=760;

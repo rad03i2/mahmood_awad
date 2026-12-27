@@ -40,12 +40,12 @@ public sealed class Voice : IDisposable
     public async void Notify(string name,Kind type,long amount,long remaining)
     {
         int current=++notificationId;
-        UiSounds.Play(Effect.Payment);
+        UiSounds.Play(SoundEffect.Payment);
         try
         {
             speech?.SpeakAsyncCancelAll();
             if(type==Kind.Payment&&remaining!=0)return;
-            await Task.Delay(UiSounds.Duration(Effect.Payment));
+            await Task.Delay(UiSounds.Duration(SoundEffect.Payment));
             if(current!=notificationId)return;
             if(type==Kind.Debt)Say("تم تسجيل دين بمبلغ "+Words(amount));
             else Say($"تَمَّ تَسْدِيدُ كَافَّةِ دُيُونِ {name} بِالْكَامِلِ.");

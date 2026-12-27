@@ -96,7 +96,7 @@ public partial class Shell : Window
     {
         var b=new Button{Content=content,Background=Brush(bg),Foreground=Brush(fg),HorizontalContentAlignment=HorizontalAlignment.Center};
         if(compact){b.Padding=new Thickness(11,5,11,5);b.MinHeight=36;b.FontSize=14;}
-        b.Click+=(_,e)=>{e.Handled=true;UiSounds.Play(Effect.Touch);click();};
+        b.Click+=(_,e)=>{e.Handled=true;UiSounds.Play(SoundEffect.Touch);click();};
         return b;
     }
     static Button Primary(object label,Action click)=>Btn(label,click,Green,White);
@@ -120,7 +120,7 @@ public partial class Shell : Window
         foreach(var opt in options)
         {
             var m=new MenuItem{Header=opt.name,Padding=new Thickness(13,9,13,9),Foreground=Brush(opt.name.StartsWith("حذف")?Red:Ink)};
-            m.Click+=(_,_)=>{UiSounds.Play(Effect.Touch);opt.action();};menu.Items.Add(m);
+            m.Click+=(_,_)=>{UiSounds.Play(SoundEffect.Touch);opt.action();};menu.Items.Add(m);
         }
         host.ContextMenu=menu;
         host.ContextMenuOpening+=(_,e)=>{if(Touch.Recent)e.Handled=true;};

@@ -121,7 +121,7 @@ public partial class Shell
         root.UpdateLayout();
         if(vm.Page!=Screen.ManageCustomers||Elements(root).OfType<Button>().Count(b=>b.Content as string=="حذف الزبون")!=20)
             throw new InvalidOperationException("Customer management page is not bounded");
-        foreach(var effect in Enum.GetValues<Effect>())using(UiSounds.OpenAsset(effect)){}
+        foreach(var effect in Enum.GetValues<SoundEffect>())using(UiSounds.OpenAsset(effect)){}
         static IEnumerable<DependencyObject> Elements(DependencyObject parent)
         {
             for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
