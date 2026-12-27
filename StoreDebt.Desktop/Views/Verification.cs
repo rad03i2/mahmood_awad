@@ -131,14 +131,14 @@ public partial class Shell
         await CheckMore(history,HistoryQuery.PageSize,2*HistoryQuery.PageSize,x=>x.Id);
         for(int n=0;n<8;n++)await ClickMore(history);
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        root.UpdateLayout();
+        await Task.Delay(250);root.UpdateLayout();
         int distinctHistory=history.Items.OfType<Entry>().Select(x=>x.Id).Distinct().Count();
         int realizedHistory=Enumerable.Range(0,history.Items.Count).Count(i=>history.ItemContainerGenerator.ContainerFromIndex(i)!=null);
         if(history.RowCount!=250||distinctHistory!=250||realizedHistory>=100)
             throw new InvalidOperationException($"History paging: rows={history.RowCount}, distinct={distinctHistory}, realized={realizedHistory}, viewport={history.Scroller?.ViewportHeight}, extent={history.Scroller?.ExtentHeight}");
         history.Scroller!.ScrollToTop();root.UpdateLayout();
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        root.UpdateLayout();
+        await Task.Delay(250);root.UpdateLayout();
         if(Enumerable.Range(0,history.Items.Count).Count(i=>history.ItemContainerGenerator.ContainerFromIndex(i)!=null)>=100)
             throw new InvalidOperationException("History did not release offscreen containers after scrolling back");
         Elements(root).OfType<TextBox>().First(t=>t.Tag as string=="بحث في الحركات أو اسم الزبون").Text="غير موجود في الاختبار";
@@ -168,7 +168,7 @@ public partial class Shell
             if(Elements(list).OfType<Button>().Any(b=>b.Content as string is "التالي" or "السابق"))
                 throw new InvalidOperationException("Old pagination still exists");
             var topMore=Elements(list).OfType<Button>().FirstOrDefault(b=>b.Content as string=="المزيد");
-            if(topMore!=null&&topMore.TranslatePoint(new Point(0,0),scroll).Y<scroll.ViewportHeight)
+            if(topMore!=null&&topMore.TranslatePoint(new Point(0,0),scroll).Y<scroll.ActualHeight)
                 throw new InvalidOperationException("More must be at the end, not fixed below the viewport");
             await ClickMore(list);
             if(list.RowCount!=second||!list.Items.OfType<TItem>().Take(first).Select(id).SequenceEqual(original)||
@@ -188,7 +188,7 @@ public partial class Shell
                 if(more!=null)
                 {
                     var top=more.TranslatePoint(new Point(0,0),scroll).Y;
-                    if(top<scroll.ViewportHeight&&top+more.ActualHeight>0)break;
+                    if(top<scroll.ActualHeight&&top+more.ActualHeight>0)break;
                     more=null;
                 }
             }

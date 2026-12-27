@@ -27,8 +27,9 @@ public partial class Shell
             var panel=new FrameworkElementFactory(typeof(VirtualizingStackPanel));
             ItemsPanel=new ItemsPanelTemplate(panel);
             VirtualizingPanel.SetIsVirtualizing(this,true);
-            VirtualizingPanel.SetVirtualizationMode(this,VirtualizationMode.Standard);
-            VirtualizingPanel.SetScrollUnit(this,ScrollUnit.Pixel);
+            VirtualizingPanel.SetVirtualizationMode(this,VirtualizationMode.Recycling);
+            // Logical scrolling gives a stable row anchor even when the row heights vary.
+            VirtualizingPanel.SetScrollUnit(this,ScrollUnit.Item);
             VirtualizingPanel.SetCacheLength(this,new VirtualizationCacheLength(.5));
             VirtualizingPanel.SetCacheLengthUnit(this,VirtualizationCacheLengthUnit.Page);
             ScrollViewer.SetCanContentScroll(this,true);
