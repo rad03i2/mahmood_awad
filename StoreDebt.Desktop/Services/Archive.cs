@@ -4,6 +4,7 @@ namespace StoreDebt;
 
 public sealed class Archive(Ledger ledger)
 {
+    readonly object archiveGate=new();
     public const string Name="StoreDebt_Latest.sdbak";
     public string Folder=>Path.Combine(ledger.Root,"Backups");
     public string Latest=>Path.Combine(Folder,"Latest",Name);
@@ -41,16 +42,19 @@ public sealed class Archive(Ledger ledger)
             try
             {
                 using var db=ledger.Open();
-                var state=db.Metadata.Single();
+                long revision;
+                string origin;
                 using(var copy=Books.Connect(path,SqliteOpenMode.ReadWriteCreate))
                 {
                     copy.Open();
                     ((SqliteConnection)db.Database.GetDbConnection()).BackupDatabase(copy);
                     Books.Execute(copy,"PRAGMA journal_mode=DELETE;");
                     Snapshot.Check(copy);
+                    revision=(long)Books.Execute(copy,"SELECT DataRevision FROM Metadata WHERE Id=1")!;
+                    origin=(string)Books.Execute(copy,"SELECT Origin FROM Metadata WHERE Id=1")!;
                 }
-                var info=new Manifest(DateTime.UtcNow,Fmt.Version,Books.Schema,state.DataRevision,
-                    new FileInfo(path).Length,Snapshot.Hash(path),state.Origin,purpose);
+                var info=new Manifest(DateTime.UtcNow,Fmt.Version,Books.Schema,revision,
+                    new FileInfo(path).Length,Snapshot.Hash(path),origin,purpose);
                 using(var zip=ZipFile.Open(temp,ZipArchiveMode.Create))
                 {
                     zip.CreateEntryFromFile(path,"database.db",CompressionLevel.Fastest);
@@ -75,7 +79,7 @@ public sealed class Archive(Ledger ledger)
 
     public bool Sync()
     {
-        lock(ledger.Gate)
+        lock(archiveGate)
         {
             using var db=ledger.Open();
             var state=db.Metadata.Single();
@@ -105,6 +109,10 @@ public sealed class Archive(Ledger ledger)
     // Import only validated rows into our own schema. All live writes, including metadata,
     // share a single WAL transaction. No executable, schema or settings are imported.
     public void Restore(string path,string expectedHash,long expectedLiveRevision)
+    {
+        lock(archiveGate)RestoreLocked(path,expectedHash,expectedLiveRevision);
+    }
+    void RestoreLocked(string path,string expectedHash,long expectedLiveRevision)
     {
         var snapshot=Inspect(path);
         if(snapshot.Info.SHA256!=expectedHash)throw new InvalidOperationException("تغيّرت النسخة. أعد المعاينة.");

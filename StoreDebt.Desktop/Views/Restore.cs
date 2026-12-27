@@ -19,7 +19,7 @@ public partial class Shell
             preview.Child=T("جارٍ التحقق وحفظ نسخة الأمان واستعادة الحسابات…",16,Green,true,true);
             confirm.IsChecked=false;
             _=Run(()=>archive.Restore(source,hash,before),()=>{
-                CloseModal();vm.Go(Screen.Home);Refresh();Notice("تمت الاستعادة والتحقق من الحسابات");
+                worker.MarkRestored(hash);CloseModal();vm.Go(Screen.Home);Refresh();Notice("تمت الاستعادة والتحقق من الحسابات");
             });
         });
         apply.IsEnabled=false;

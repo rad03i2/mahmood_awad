@@ -1,6 +1,6 @@
 namespace StoreDebt;
 
-public record Preferences(string? Voice=null,string? Drive=null)
+public record Preferences(string? Voice=null,string? Drive=null,string? RestoredHash=null)
 {
     public static Preferences Load(string root)
     {
@@ -32,6 +32,11 @@ public sealed class BackupWorker : IDisposable
         Prefs=Preferences.Load(book.Root);
         retry=new(_=>Queue(),null,TimeSpan.FromMinutes(5),TimeSpan.FromMinutes(5));
         book.Committed+=Queue;
+    }
+    public void MarkRestored(string hash)
+    {
+        try{Configure(Prefs with { RestoredHash=hash });}
+        catch(Exception e){Log(book.Root,"restore-preferences",e);}
     }
     public void Configure(Preferences settings)
     {
@@ -89,7 +94,7 @@ public sealed class BackupWorker : IDisposable
                     if(Snapshot.Hash(file)==Snapshot.Hash(source))return "محدّثة";
                     var there=book.Archive.Inspect(file).Info;
                     var here=book.Archive.Inspect(source).Info;
-                    if(there.Origin!=here.Origin || there.DataRevision>=here.DataRevision)
+                    if((there.Origin!=here.Origin && there.SHA256!=Prefs.RestoredHash) || there.DataRevision>=here.DataRevision)
                         return "توجد نسخة مختلفة. عاينها قبل اختيار مجلد جديد.";
                 }
                 token.ThrowIfCancellationRequested();
